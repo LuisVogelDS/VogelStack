@@ -27,6 +27,11 @@ CASOS = [
     ('meia-entre-espacos.md', ('Um aposto ' + MEIA + ' aqui.' + NL).encode('utf-8'), True),
     ('intervalo.md', ('Páginas 1' + MEIA + '3.' + NL).encode('utf-8'), False),
     ('docs/adr/0001-registro.md', ('Registro ' + TRACO + ' antigo.' + NL).encode('utf-8'), False),
+    ('registro/DOSSIE.md', ('Dossiê ' + TRACO + ' datado, declarado com --fora.' + NL).encode('utf-8'), False),
+    ('crases.md', ('O traço `' + TRACO + '` é citado como assunto.' + NL).encode('utf-8'), False),
+    ('cercado.md', ('```' + NL + 'a ' + TRACO + ' b' + NL + '```' + NL + 'Fim.' + NL).encode('utf-8'), False),
+    ('crase-e-fora.md', ('Cita `x` e usa ' + TRACO + ' aqui.' + NL).encode('utf-8'), True),
+    ('depois-do-bloco.md', ('```' + NL + 'a' + NL + '```' + NL + 'Usa ' + TRACO + ' aqui.' + NL).encode('utf-8'), True),
     ('script.py', ('# comentário ' + TRACO + ' de código' + NL).encode('utf-8'), False),
     ('form-feed.md', ('C:' + chr(92) + 'pasta' + chr(12) + 'ila' + NL).encode('utf-8'), True),
     ('backspace.py', ('x = 1' + chr(8) + NL).encode('utf-8'), True),
@@ -54,7 +59,7 @@ def main():
             with open(caminho, 'wb') as fh:
                 fh.write(conteudo)
         git(raiz, 'add', '.')
-        r = subprocess.run([sys.executable, CHECADOR, '--raiz', raiz], capture_output=True)
+        r = subprocess.run([sys.executable, CHECADOR, '--raiz', raiz, '--fora', 'registro/*'], capture_output=True)
         saida = r.stdout.decode('utf-8', errors='replace')
         acusados = {linha.split(':', 1)[0] for linha in saida.splitlines() if ':' in linha and not linha.startswith(' ')}
         for rel, _, esperado in CASOS:
@@ -68,7 +73,7 @@ def main():
         for rel, _, esperado in CASOS:
             if esperado:
                 git(raiz, 'rm', '-q', '--cached', rel)
-        r = subprocess.run([sys.executable, CHECADOR, '--raiz', raiz], capture_output=True)
+        r = subprocess.run([sys.executable, CHECADOR, '--raiz', raiz, '--fora', 'registro/*'], capture_output=True)
         if r.returncode != 0:
             falhas += 1
             print('FALHOU repositório limpo: esperado 0, veio %d' % r.returncode)
