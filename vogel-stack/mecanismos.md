@@ -10,6 +10,7 @@ Cada falha do agente deve virar melhoria permanente no sistema, e não só corre
 | O agente errou a mesma coisa 2 vezes | Linha no `CLAUDE.md`/`AGENTS.md` | Correção repetida no chat é edição de arquivo. |
 | Procedimento colado pela 3ª vez | Skill | No plugin `vogel-stack` se serve a vários repos; em `.claude/skills/` do repo se é de um só. |
 | "Toda vez, sem exceção" | Hook no plugin | Instrução é pedido, hook é garantia. Molde: `hooks/guard-git.py` com `test_guard_git.py`. |
+| Regra sobre o que fica no repo (texto, arquivo, link), e não sobre o ato do agente | Checador em `scripts/`, com prova por defeito plantado e passo no CI | Vale para qualquer autor, agente, pessoa ou outra ferramenta. O hook barra antes do ato; o checador acusa no push. Molde: `scripts/check-texto.py` com `test_check_texto.py`. |
 | Saída que inunda o contexto, ou trabalho paralelo | Subagente | Definição dos tipos: modelos em [[vogel-stack/agentes/README|vogel-stack/agentes/]], para copiar em `~/.claude/agents`; o roteamento de modelo mora na definição. |
 | Script igual em dois repos | `ferramentas/` do VogelStack + manifesto de cópias | Uma fonte, cópias listadas, para não divergirem. |
 | Sistema externo (browser, banco, gerenciador de chamados) | MCP | A skill ensina a usar bem o que o MCP conecta. |
