@@ -31,6 +31,12 @@ param([string]$RepoPath)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
+# Saída em UTF-8: no Windows o pwsh escreve no código de página do console, e
+# quem lê por pipe (Git Bash, agente) recebe acento e símbolo trocados. O valor
+# anterior volta no fim, para não mudar a sessão de quem chamou o script.
+$saidaAnterior = [Console]::OutputEncoding
+try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { }
+
 # Mesma regra de raiz do check-sync.ps1: vindo do submódulo, checar o
 # SUPERPROJETO. Checar a raiz do submódulo daria um OK falso sobre o repo errado.
 $consumidor = $false
@@ -152,7 +158,7 @@ try {
     }
 
     if ($semTitulo.Count -gt 0) {
-        Write-Host "!  $($semTitulo.Count) ancora(s) sem titulo correspondente no alvo (aviso, nao reprova):" -ForegroundColor Yellow
+        Write-Host "!  $($semTitulo.Count) âncora(s) sem título correspondente no alvo (aviso, não reprova):" -ForegroundColor Yellow
         $semTitulo | Sort-Object | ForEach-Object { Write-Host "   $_" -ForegroundColor Yellow }
     }
 
@@ -166,4 +172,5 @@ try {
 }
 finally {
     Pop-Location
+    try { [Console]::OutputEncoding = $saidaAnterior } catch { }
 }

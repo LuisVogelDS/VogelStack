@@ -40,6 +40,12 @@ $ErrorActionPreference = 'Stop'
 # git é nativo: exit-code != 0 NÃO deve abortar o script (tratamos manualmente).
 $PSNativeCommandUseErrorActionPreference = $false
 
+# Saída em UTF-8: no Windows o pwsh escreve no código de página do console, e
+# quem lê por pipe (Git Bash, agente) recebe acento e símbolo trocados. O valor
+# anterior volta no fim, para não mudar a sessão de quem chamou o script.
+$saidaAnterior = [Console]::OutputEncoding
+try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { }
+
 # Qual repositório checar:
 #   -RepoPath explícito            -> esse;
 #   script veio pelo submódulo      -> o SUPERPROJETO (o projeto que consome a
@@ -57,7 +63,7 @@ Push-Location $root
 try {
     git rev-parse --is-inside-work-tree 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "OK  não é um repositório git — nada a checar." -ForegroundColor Green
+        Write-Host "OK  não é um repositório git, nada a checar." -ForegroundColor Green
         exit 0
     }
 
@@ -66,7 +72,7 @@ try {
 
     $branch = (git rev-parse --abbrev-ref HEAD 2>$null)
     if (-not $branch -or $branch -eq 'HEAD') {
-        Write-Host "!  HEAD destacado (detached) — sem branch para comparar." -ForegroundColor Yellow
+        Write-Host "!  HEAD destacado (detached), sem branch para comparar." -ForegroundColor Yellow
         exit 0
     }
 
@@ -76,7 +82,7 @@ try {
     $up = (git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null)
     $hasUpstream = ($LASTEXITCODE -eq 0 -and $up)
     if (-not $hasUpstream) {
-        $errors.Add("branch '$branch' NÃO tem upstream — o Git nunca vai reportar 'behind' nela, nem o 'git status'. Corrija: git branch --set-upstream-to=origin/$branch $branch")
+        $errors.Add("branch '$branch' NÃO tem upstream, e o Git nunca vai reportar 'behind' nela, nem o 'git status'. Corrija: git branch --set-upstream-to=origin/$branch $branch")
     }
 
     # 2. Atrás do remoto? Compara contra origin/<branch> mesmo sem upstream —
@@ -84,19 +90,19 @@ try {
     $ref = if ($hasUpstream) { $up } else { "origin/$branch" }
     git rev-parse --verify --quiet $ref 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        $warnings.Add("não consegui resolver '$ref' — o remoto tem esta branch? (o fetch rodou?)")
+        $warnings.Add("não consegui resolver '$ref': o remoto tem esta branch? (o fetch rodou?)")
     }
     else {
         $atras = (git rev-list --count "HEAD..$ref" 2>$null)
         if ($LASTEXITCODE -eq 0 -and [int]$atras -gt 0) {
-            $errors.Add("branch '$branch' está $atras commit(s) ATRÁS de $ref — implementar daqui sobrescreve trabalho já publicado. Traga antes: git pull --ff-only")
+            $errors.Add("branch '$branch' está $atras commit(s) ATRÁS de $ref, e implementar daqui sobrescreve trabalho já publicado. Traga antes: git pull --ff-only")
         }
     }
 
     # 3. Working tree sujo: pode ser trabalho de outra frente/sessão (item 4 da §1.1).
     $dirty = @(git status --porcelain 2>$null).Count
     if ($dirty -gt 0) {
-        $warnings.Add("$dirty arquivo(s) pendente(s) no working tree — confirme que são seus antes de misturar com a alteração nova.")
+        $warnings.Add("$dirty arquivo(s) pendente(s) no working tree: confirme que são seus antes de misturar com a alteração nova.")
     }
 
     Write-Host "repo: $root" -ForegroundColor DarkGray
@@ -108,9 +114,10 @@ try {
         exit 1
     }
 
-    Write-Host "OK  branch '$branch' sincronizada com $ref — estado de partida limpo." -ForegroundColor Green
+    Write-Host "OK  branch '$branch' sincronizada com $ref, estado de partida limpo." -ForegroundColor Green
     exit 0
 }
 finally {
     Pop-Location
+    try { [Console]::OutputEncoding = $saidaAnterior } catch { }
 }

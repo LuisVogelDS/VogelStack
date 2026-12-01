@@ -19,6 +19,12 @@ param([string]$RepoPath)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
+# Saída em UTF-8: no Windows o pwsh escreve no código de página do console, e
+# quem lê por pipe (Git Bash, agente) recebe acento e símbolo trocados. O valor
+# anterior volta no fim, para não mudar a sessão de quem chamou o script.
+$saidaAnterior = [Console]::OutputEncoding
+try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { }
+
 # Mesma regra de raiz do check-sync.ps1: vindo do submódulo
 # (./vogel-stack/scripts/check-quadro.ps1), checar o quadro do PROJETO.
 $root =
@@ -35,7 +41,7 @@ try {
         Where-Object { ($_.FullName -replace '\\', '/') -notmatch '/(\.git|\.obsidian|node_modules|vogel-stack)/' }
 
     if (-not $quadros) {
-        Write-Host "OK  nenhum _QUADRO.md no repo — nada a checar." -ForegroundColor Green
+        Write-Host "OK  nenhum _QUADRO.md no repo, nada a checar." -ForegroundColor Green
         exit 0
     }
 
@@ -57,7 +63,7 @@ try {
                 $d = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd', $null).Date
                 $age = ($today - $d).Days
                 if ($age -gt $MaxDays) {
-                    $warnings.Add("${rel}: reconciliado há $age dias (> $MaxDays) — o quadro pode ter derivado do estado real.")
+                    $warnings.Add("${rel}: reconciliado há $age dias (> $MaxDays), e o quadro pode ter derivado do estado real.")
                 }
             }
             catch {
@@ -67,7 +73,7 @@ try {
 
         # 2. ✅ é transitório: não pode existir seção de concluídos acumulando.
         if ([regex]::IsMatch($raw, '(?im)^\s*#{2,}\s*✅')) {
-            $errors.Add("${rel}: há uma seção '## ✅ Concluído' no quadro. ✅ é transitório — drene a entrega para o changelog e pode a linha (§7.1.1, Drenagem).")
+            $errors.Add("${rel}: há uma seção '## ✅ Concluído' no quadro. ✅ é transitório: drene a entrega para o changelog e pode a linha (§7.1.1, Drenagem).")
         }
     }
 
@@ -84,4 +90,5 @@ try {
 }
 finally {
     Pop-Location
+    try { [Console]::OutputEncoding = $saidaAnterior } catch { }
 }
