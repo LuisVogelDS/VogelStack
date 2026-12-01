@@ -297,7 +297,8 @@ Regras práticas:
 - quando nenhum couber, o problema é a frase, não a pontuação: reescrever com conector explícito ou cortar em duas;
 - **não** confundir com hífen de palavra composta, com operador em código, com intervalo dentro de valor técnico nem com citação literal de terceiro, que se preserva como veio;
 - cuidar dos tiques vizinhos, que sozinhos entregam o mesmo: tríade de adjetivos genéricos, parágrafos seguidos abertos por conectivo, negrito espalhado, simetria perfeita entre itens de lista, frase sem sujeito concreto;
-- quando o projeto tem superfície publicada, transformar a regra em verificação automática sobre o artefato **montado**, não sobre o fonte, e deixar de fora o que estiver dentro de `<script>` e `<style>`.
+- quando o projeto tem superfície publicada, transformar a regra em verificação automática sobre o artefato **montado**, não sobre o fonte, e deixar de fora o que estiver dentro de `<script>` e `<style>`;
+- nos documentos do próprio repositório, a verificação é o `scripts/check-texto.py` desta stack, que reprova o travessão em todo `.md` versionado, menos os ADRs, e roda do submódulo contra o projeto.
 
 O acervo escrito antes da adoção não invalida a regra, e limpar tudo de uma vez costuma ser pior do que priorizar: o que sai para fora do repositório vem primeiro, a documentação interna vai depois, e a fila fica registrada no quadro do projeto ([[operacao-leve|Operação Documental]]). O fechamento de rodada de agente confere este ponto junto dos demais ([[operacao-agentes#8. Checklist antes de concluir uma alteração|checklist de encerramento]]), e o padrão de mensagem de commit segue em [[documentacao-e-versionamento|Documentação e Versionamento]].
 

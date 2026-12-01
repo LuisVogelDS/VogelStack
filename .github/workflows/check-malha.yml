@@ -19,3 +19,7 @@ jobs:
         run: ./scripts/check-quadro.ps1
       - name: Conferir neutralidade
         run: python3 scripts/check-neutralidade.py
+      - name: Provar o checador de texto com o defeito plantado
+        run: python3 scripts/test_check_texto.py
+      - name: Conferir travessão e caractere de controle
+        run: python3 scripts/check-texto.py
