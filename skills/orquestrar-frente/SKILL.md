@@ -1,6 +1,6 @@
 ---
 name: orquestrar-frente
-description: Divide um trabalho em frentes paralelas e delega a subagentes, com contrato, teto de turnos e critério de pronto. Use quando for disparar vários agentes, planejar delegação, escolher tipo/modelo/esforço de subagente, escrever o prompt de disparo, recolher e conferir o que voltou, ou quando o usuário mandar uma lista de pedidos para avaliar. Cobre plano, executor, revisor, validador e corretor.
+description: Divide um trabalho em frentes paralelas e delega a subagentes, com contrato, teto de turnos e critério de pronto. Use quando for disparar vários agentes, planejar delegação, escolher tipo/modelo/esforço de subagente, escrever o prompt de disparo, recolher e conferir o que voltou, ou quando o usuário mandar uma lista de pedidos para avaliar. Cobre plano, executor, revisor, validador e corretor, e a rodada sem o dono por perto (noturna, com orquestrador acima, prazo em horas, retomada depois de queda).
 ---
 
 # Orquestrar frentes
@@ -17,7 +17,7 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 - Depois, diagnóstico numa leva só, um leitor por território de código (não por pedido). Pergunta nova sobre território já lido vai ao agente que o leu.
 - O custo de cada item sai do diagnóstico, nunca de palpite. Item de gosto vira pergunta de design ao dono.
 - O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado em rodadas anteriores sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato, e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado. Em 09/11/2026, seis pedidos de um jogo voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
-- Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo.
+- Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo (ou ao orquestrador acima, se o dono não está; ver §6).
 
 ## 3. Contrato de frente (um por frente)
 
@@ -27,7 +27,7 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 4. Critério de pronto: como o orquestrador saberá que terminou bem.
 5. Orçamento: teto de turnos (em geral 2; o segundo fecha sem pedir terceiro), cada teste roda uma vez, poucas imagens, o que cortar primeiro. Vai no prompt do primeiro disparo.
 
-Frente que altera território vizinho trabalha num worktree próprio; frente que só lê não precisa. Frentes que dividem recurso caro (motor de jogo, build, bateria) não o usam: escrevem código e testes, conferem com checagem barata e entregam. O orquestrador roda tudo numa sessão só e chama o corretor apenas para o que falhar.
+Frente que altera território vizinho trabalha num worktree próprio; frente que só lê não precisa. Passagem de forma em lote (travessão, fim de linha, renomeação) toma por território tudo o que toca: recorte a lista de arquivos ou rode-a sozinha, antes ou depois das frentes de conteúdo. Frentes que dividem recurso caro (motor de jogo, build, bateria) não o usam: escrevem código e testes, conferem com checagem barata e entregam. O orquestrador roda tudo numa sessão só e chama o corretor apenas para o que falhar.
 
 Frente em repo Unity: se o plugin `vogel-stack-gamedev` estiver instalado, o prompt de disparo começa pelo bloco fixo da skill `vogel-stack-gamedev:brief-repo-unity` (repo e versão, leitura obrigatória, regra da fila, git, formato do relatório); o contrato acima vem depois dele.
 
@@ -66,6 +66,17 @@ Origem: numa rodada de 29 frentes (noite de 08 para 09/11/2026), "gastar o créd
 - Entrega que sai da máquina (publicação, deploy, texto a cliente, área sensível): checagem determinística primeiro, depois revisão por frente de contexto limpo (o revisor), que recebe só o pedido e o resultado.
 - Decisão de desenho: algumas frentes com ângulos diferentes, sem ver umas às outras, e síntese. A discordância vai ao usuário.
 - Correção do dono que vale para todo trabalho do tipo vira regra por escrito no mesmo dia, com data, exemplo e porquê.
+
+## 6. Rodada sem o dono por perto
+
+Vale quando o dono deixou o trabalho rodando (rodada noturna) ou quando há um orquestrador acima de você.
+
+- **Dono ausente:** não pergunte nem espere. Decida pelo padrão sensato, registre a decisão onde o projeto registra (quadro, ADR, nota de passagem) e guarde a pergunta para a nota final. Decisão do dono por natureza (negócio, dinheiro, cliente, publicação, irreversível) não se toma: faça a opção conservadora, se houver, e liste a escolha para a manhã. Achado desse tipo (página no ar que contraria o que o projeto vetou) sobe no relato na hora.
+- **Orquestrador acima:** plano curto antes do primeiro disparo, com as entregas em ordem; uma linha por entrega fechada, com o hash; resumo final com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono.
+- **Prazo em horas:** hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
+- **A máquina é de todos:** o teto de agentes simultâneos soma as frentes da máquina, e build ou bateria pesada roda um por vez. Busca em repo com dependências instaladas vai por ferramenta que respeita o `.gitignore`, nunca `grep -r` dentro de `node_modules`.
+- **Commit a cada entrega:** é o que faz uma queda custar só o que estava em voo.
+- **Retomada depois de queda** (processo reiniciado, subagentes mortos sem retorno): comece pelo disco, não pela memória. `git status`, `git log`, `git worktree list` e os arquivos que as frentes deixaram; redispare só o que morreu sem resultado.
 
 Revezamento de frente longa: skill `revezar-turno`. Ponto de partida do repositório: skill `antes-de-editar`.
 

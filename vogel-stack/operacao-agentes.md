@@ -143,7 +143,7 @@ O plano é a peça que mais pesa. Para cada frente, o orquestrador escreve um co
 4. **critério de pronto**: como o orquestrador vai saber que a frente terminou bem;
 5. **orçamento**: o teto de turnos (em geral dois, e o segundo fecha sem pedir terceiro), quantas vezes cada teste roda (uma), quantas imagens a frente lê (poucas) e o que se corta primeiro se faltar fôlego. Vai no prompt do primeiro disparo, não depois que o gasto aparece.
 
-Frente que altera arquivos em território vizinho de outra trabalha isolada num worktree próprio ([[operacao-agentes#1.3 Convivência: mais de um agente no mesmo projeto|§1.3]]). Frente que só lê não precisa de isolamento.
+Frente que altera arquivos em território vizinho de outra trabalha isolada num worktree próprio ([[operacao-agentes#1.3 Convivência: mais de um agente no mesmo projeto|§1.3]]). Frente que só lê não precisa de isolamento. Já a passagem de forma em lote (tirar travessão, trocar fim de linha, renomear) toma por território tudo o que toca, e por isso ou recebe a lista de arquivos recortada, ou roda sozinha, antes ou depois das frentes de conteúdo.
 
 Já a sessão paralela com quem o dono conversa direto (colega do orquestrador, sessão irmã), adotada em 03/11/2026 a partir de um projeto de jogo, segue três regras: trabalha num worktree próprio desde o primeiro arquivo, entrega por commit avisando o orquestrador do hash, e deixa o recurso caro de máquina (motor de jogo, montagem, build) com o orquestrador, que junta as partes.
 
@@ -163,6 +163,22 @@ Quem produziu uma entrega carrega os mesmos vieses que a produziram, e a autocr�
 ### Correção do dono vira regra no mesmo dia
 
 Quando o dono aponta um defeito numa revisão e a correção melhora a entrega, o aprendizado vai por escrito, na mesma sessão, para o documento que vale para todas as entregas daquele tipo (o ofício, os preceitos, o guia de estilo), com data, exemplo e porquê. Corrigir só a entrega da vez deixa o próximo agente repetir o erro, e o dono passa a revisar a mesma coisa duas vezes. Antes de fechar, pergunte de cada correção pedida: isso era do caso ou é do ofício? Se for do ofício, vira regra. Exemplo: em 09/10/2026, as correções de dois vídeos de um canal de jogos (texto em caixa sobre o desenho, terra em linhas paralelas, fim sem consequência prática) consertaram os dois vídeos, mas só entraram no ofício de vídeo dois dias depois, quando o dono perguntou se tinham sido gravadas.
+
+### Rodada sem o dono por perto
+
+*Da rodada noturna de 30/11 para 01/12/2026: frentes de vários projetos na mesma máquina, cada uma com o seu orquestrador, e um orquestrador geral acima deles.*
+
+Quando o dono deixa o trabalho rodando e vai dormir, o plano e o contrato continuam valendo, mas some quem responde às dúvidas. Assim, o orquestrador decide pelo padrão sensato, registra a decisão no lugar de costume do projeto (quadro, ADR, nota de passagem) e guarda a pergunta para a nota final. Já a decisão que é do dono por natureza (negócio, dinheiro, cliente, publicação, o que não se desfaz) não se toma: implementa-se a opção conservadora, se houver, e a escolha fica listada para a manhã. Achado desse tipo, como uma página no ar que contraria o que o próprio projeto vetou, sobe no relato assim que aparece, e não só no fim.
+
+Havendo um orquestrador acima, o relato tem ritmo fixo: um plano curto antes do primeiro disparo, com as entregas em ordem; uma linha a cada entrega fechada, com o hash do commit; e um resumo no fim com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono. O prazo, por sua vez, se declara em horas: uma a partir da qual não se abre trabalho novo e outra em que tudo precisa estar commitado e anotado. Por isso o orquestrador confere o relógio entre as ondas de disparo.
+
+O teto de agentes simultâneos é da máquina, e não da sessão. Na rodada de origem, as frentes somadas levaram o processador a 100%, o painel que hospedava as sessões travou e foi reiniciado, e todo subagente em execução morreu sem devolver nada. Os hooks que rodam a cada comando também passaram a estourar o tempo e a barrar comandos inofensivos. Daí três regras:
+
+- poucos agentes ao mesmo tempo, contando todas as frentes da máquina, e build ou bateria pesada um por vez;
+- busca em repositório com dependências instaladas usa ferramenta que respeita o `.gitignore`, pois um `grep -r` que entra no `node_modules` ocupa a máquina por minutos;
+- commit a cada entrega, que é o que faz a queda custar só o que estava em voo.
+
+Depois de uma queda, a retomada começa pelo disco e não pela memória da conversa: branch, commits, working tree, worktrees e o que as frentes deixaram escrito. Só se redispara o que morreu sem deixar resultado, porque redisparar tudo duplica o trabalho e pode pôr duas frentes no mesmo arquivo.
 
 ### Custo
 

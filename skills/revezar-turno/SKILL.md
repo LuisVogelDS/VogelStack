@@ -21,7 +21,9 @@ Entregue a nota ao orquestrador e termine. Não peça terceiro turno para fechar
 
 ## Quem recebe
 
-O turno seguinte é um agente novo, de contexto limpo, com o mesmo item do plano, que nasce da nota. Leia o trecho, não o arquivo. O tipo vale por turno: se o que resta é compilar, testar e relatar, use executor e registre o motivo na descrição (`[sonnet: turno 2 é compilar, testar e relatar]`).
+O turno seguinte é um agente novo, de contexto limpo, com o mesmo item do plano, que nasce da nota. Leia o trecho, não o arquivo.
+
+Turno que morreu sem nota (processo reiniciado, sessão derrubada) deixa o disco como nota: `git status`, `git log` desde o disparo, `git worktree list` e os arquivos do território da frente. Parta do que está lá e refaça só o que não deixou resultado; redisparar a frente inteira duplica o trabalho e pode pôr dois agentes no mesmo arquivo. O tipo vale por turno: se o que resta é compilar, testar e relatar, use executor e registre o motivo na descrição (`[sonnet: turno 2 é compilar, testar e relatar]`).
 
 ## Conversa principal
 

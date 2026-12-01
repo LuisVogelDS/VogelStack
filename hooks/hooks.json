@@ -8,7 +8,7 @@
             "type": "command",
             "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-git.py\"",
             "if": "Bash(*git*)",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block",
             "statusMessage": "Conferindo regras de git..."
           }

@@ -14,6 +14,7 @@ Trabalho correto sobre base velha sobrescreve trabalho novo, e nenhum teste de s
 3. `git rev-parse --abbrev-ref "@{u}"` responde. Se não, `git branch --set-upstream-to=origin/<branch>` antes de seguir.
 4. Pendência no working tree que esta sessão não fez fica de fora: separe antes de misturar.
 5. Ao chegar numa máquina, `pull` antes de qualquer coisa.
+6. Ao retomar depois de uma queda (sessão reiniciada, agentes mortos sem retorno), some `git worktree list` e o `git log` desde o último disparo: frente que morreu pode ter deixado commit, worktree ou arquivo pela metade, e é isso que decide o que se refaz.
 
 Atalho determinístico: `pwsh "${CLAUDE_SKILL_DIR}/../../scripts/check-sync.ps1"` rodado dentro do repo a checar (`-NoFetch` usa a foto local). Falha se a branch está sem upstream ou atrás. Working tree limpo com branch sem upstream é o estado que mais engana.
 
