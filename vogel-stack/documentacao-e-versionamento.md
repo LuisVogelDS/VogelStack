@@ -200,11 +200,11 @@ Implicação operacional:
   - `Estado` registra verificações executadas e o que continua não suportado;
   - documentação relacionada (arquitetura, fontes, dashboards, operação) foi atualizada quando o contrato mudou.
 
-Quando o projeto usa submódulos e o script de sync não entra neles, o agente deve avisar explicitamente o usuário de que o `git push` dentro do submódulo precisa ser manual antes do sync principal — caso contrário o repositório pai vai apontar para um commit inexistente no remoto.
+Quando o projeto usa submódulos e o script de sync não entra neles, o agente deve avisar explicitamente o usuário de que o `git push` dentro do submódulo precisa ser manual antes do sync principal, pois do contrário o repositório pai vai apontar para um commit inexistente no remoto.
 
 Essa regra mantém a malha de documentação, handoffs e auditoria operacional consistentes mesmo em projetos onde o histórico do Git foi deliberadamente trocado por automação leve.
 
-## 3.06 Piso de integridade da malha — link checker
+## 3.06 Piso de integridade da malha: link checker
 
 Wikilinks são contrato de navegação ([[principios|princípio nº 19]]). Wikilink quebrado é dívida visível.
 
@@ -214,7 +214,7 @@ Recomendação para qualquer projeto:
 - rodar em CI (GitHub Action ou equivalente) em push/PR para branch principal;
 - falhar a CI em link quebrado.
 
-Os wikilinks são a **única** infra de navegação semântica da stack — não há camada posterior que reconstrua a malha por inferência ([[operacao-leve|Operação Documental]]). Detalhes operacionais em [[operacao-agentes#7.4 Link checker determinístico como piso da malha|operacao-agentes seção 7.4]].
+Os wikilinks são a **única** infra de navegação semântica da stack, pois não há camada posterior que reconstrua a malha por inferência ([[operacao-leve|Operação Documental]]). Detalhes operacionais em [[operacao-agentes#7.4 Link checker determinístico como piso da malha|operacao-agentes seção 7.4]].
 
 ## 3.1 Linkagem semântica no nascimento
 

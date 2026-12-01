@@ -345,20 +345,20 @@ Este documento concentra o contexto mínimo para futuras conversas sobre uma ár
 Quadro único conciliado a partir das fontes de demanda (handoffs, issues, `intake/`), descrito em [[operacao-agentes#7.1.1 Quadro de trabalho conciliado a partir das fontes de demanda|Operação de Agentes §7.1.1]]. Item ainda aberto sobe para o quadro; ✅ é transitório e drena para o `docs/changelog.md`; fonte com tudo fechado vai para `docs/handoffs/legado/`.
 
 ```text
-# Quadro de Trabalho — <projeto>
+# Quadro de Trabalho: <projeto>
 
 > **O que é:** quadro único de trabalho, conciliado a partir das fontes de demanda
 > (handoffs em `docs/handoffs/`, issues, `intake/`). Cada fonte tem seus "próximos passos /
 > decisões em aberto" reconciliados contra o estado real do repo (git, `reports/`, código,
 > changelog). É uma fila, não um arquivo: item aberto sobe pra cá; fonte com tudo fechado
-> vai pra `docs/handoffs/legado/`. É o **backlog único** do projeto — sem `TODO`/`IMPROVEMENTS`
+> vai pra `docs/handoffs/legado/`. É o **backlog único** do projeto, sem `TODO`/`IMPROVEMENTS`
 > paralelo; spec longa vira doc próprio, linkado da linha.
 >
-> **Drenagem:** ✅ é transitório — ao concluir, registre a entrega no `docs/changelog.md` (e o
+> **Drenagem:** ✅ é transitório: ao concluir, registre a entrega no `docs/changelog.md` (e o
 > arco em `docs/versionamento.md`, se virou versão) e remova a linha na próxima reconciliação.
 > O quadro mostra o presente em aberto; o passado materializado vive no changelog.
 >
-> **Última reconciliação:** AAAA-MM-DD — N fontes (A ativas, L legado-candidatas).
+> **Última reconciliação:** AAAA-MM-DD, N fontes (A ativas, L legado-candidatas).
 >
 > **Legenda:** 🔴 Prioridade · 🟡 Em andamento · ⚪ Pendente (backlog válido) · 🗄️ Defasado (morto, mantido por memória) · ✅ Concluído (transitório → changelog)
 
@@ -380,7 +380,7 @@ Quadro único conciliado a partir das fontes de demanda (handoffs, issues, `inta
 |---|---|---|
 | <item> | <fonte de origem> | <por que ainda não foi priorizado> |
 
-## 🗄️ Defasado (morto — mantido por memória)
+## 🗄️ Defasado (morto, mantido por memória)
 
 - <decisão superada> → <o que a substituiu>.
 
@@ -391,7 +391,7 @@ Quadro único conciliado a partir das fontes de demanda (handoffs, issues, `inta
 
 | Fonte | Veredito | Itens abertos (já no quadro acima) |
 |---|---|---|
-| <fonte> | Ativo / Legado-concluído / Legado-defasado | <itens, ou —> |
+| <fonte> | Ativo / Legado-concluído / Legado-defasado | <itens, ou nenhum> |
 ```
 
 ## 8. Template de `docs/operacao.md`

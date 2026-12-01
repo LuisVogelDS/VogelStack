@@ -27,7 +27,7 @@ Esta stack ajuda a manter:
 - [[vogel-stack/vogel-stack/documentacao-e-versionamento]]: papéis dos docs, regras de atualização e convenções de versionamento.
 - [[vogel-stack/vogel-stack/evolucao-produto]]: método para evoluir arquitetura, produto e dashboards sem ficar preso ao legado atual.
 - [[vogel-stack/vogel-stack/templates]]: modelos de documentos para iniciar novos repositórios com o mesmo padrão.
-- [[vogel-stack/vogel-stack/operacao-leve]]: a operação documental da stack — wikilinks curados + link checker determinístico + agente sob demanda.
+- [[vogel-stack/vogel-stack/operacao-leve]]: a operação documental da stack, feita de wikilinks curados + link checker determinístico + agente sob demanda.
 - [[vogel-stack/vogel-stack/seguranca]]: guardrails de segurança e privacidade, com os quatro princípios de fronteira e a checagem objetiva que precede qualquer exposição.
 - [[vogel-stack/vogel-stack/apresentacoes]]: método para a apresentação de uma reunião de decisão, com cada número saindo da medição e variantes por público conferidas no arquivo entregue.
 - [[vogel-stack/vogel-stack/gamedev]]: diretrizes para jogos em motor com editor pesado: bateria de testes numa sessão só, regressão seletiva por frente com a completa no fechamento, a instância do motor como recurso com fila e cópias, regulagem de gosto num painel dentro do jogo.
@@ -44,11 +44,11 @@ Antes de iniciar a implementação de novos serviços, painéis, integrações o
 - decisões de produto;
 - contratos, módulos e superfícies de UI ou API.
 
-A malha que materializa essa descoberta é a de **wikilinks curados**, validada por link checker determinístico e auditada por agente sob demanda — ver [[vogel-stack/vogel-stack/operacao-leve|Operação Documental]]. Fluxo de adoção em [[quickstart]].
+A malha que materializa essa descoberta é a de **wikilinks curados**, validada por link checker determinístico e auditada por agente sob demanda (ver [[vogel-stack/vogel-stack/operacao-leve|Operação Documental]]). Fluxo de adoção em [[quickstart]].
 
-Se um projeto concluir que esse arranjo não resolve o problema dele, o princípio nº 19 ([[vogel-stack/vogel-stack/principios|Problema, não tecnologia]]) manda declarar a solução alternativa em ADR próprio — a stack não herda ferramenta por convenção.
+Se um projeto concluir que esse arranjo não resolve o problema dele, o princípio nº 19 ([[vogel-stack/vogel-stack/principios|Problema, não tecnologia]]) manda declarar a solução alternativa em ADR próprio, pois a stack não herda ferramenta por convenção.
 
-Descoberta semântica não substitui leitura técnica, testes ou revisão de código — ela orienta onde procurar primeiro e reduz o risco de reinventar decisões que o projeto já materializou.
+Descoberta semântica não substitui leitura técnica, testes ou revisão de código: ela orienta onde procurar primeiro e reduz o risco de reinventar decisões que o projeto já materializou.
 
 ## Como usar
 

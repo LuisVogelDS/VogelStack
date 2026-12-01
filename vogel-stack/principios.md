@@ -188,7 +188,7 @@ Antes de implementar novos serviços, painéis, integrações ou mudanças estru
 
 Essa etapa revela dependências, decisões antigas, hipóteses já testadas e relações que uma busca textual comum não mostra.
 
-**A ferramenta que materializa essa descoberta é escolha do projeto** — ver princípio nº 19 ([[principios|Problema, não tecnologia]]). A solução que a stack descreve e adota: wikilinks curados servem de mapa; agente de IA faz auditoria estrutural sob demanda; link checker determinístico valida a integridade da malha. Detalhes em [[operacao-leve|Operação Documental]].
+**A ferramenta que materializa essa descoberta é escolha do projeto**: ver princípio nº 19 ([[principios|Problema, não tecnologia]]). A solução que a stack descreve e adota: wikilinks curados servem de mapa; agente de IA faz auditoria estrutural sob demanda; link checker determinístico valida a integridade da malha. Detalhes em [[operacao-leve|Operação Documental]].
 
 Um projeto que precise de outra solução declara a sua em ADR próprio. Em qualquer caso, **o princípio se mantém**: descoberta semântica não elimina análise técnica, mas melhora seu ponto de partida.
 
@@ -204,19 +204,19 @@ Regra prática:
 - ligar contratos, fontes de verdade, identificadores, observabilidade e semântica de saída a este documento;
 - ligar decisões de produto, dashboards e evolução arquitetural a [[evolucao-produto|Evolução de Produto e Arquitetura]].
 
-O objetivo é reduzir retrabalho: cada documento novo deve entrar no repositório já rastreável e navegável — pronto para ser consumido por humano ou agente sem investigação extra. Os wikilinks **são** o contrato de navegação: não há camada posterior que reconstrua a malha por inferência.
+O objetivo é reduzir retrabalho: cada documento novo deve entrar no repositório já rastreável e navegável, pronto para ser consumido por humano ou agente sem investigação extra. Os wikilinks **são** o contrato de navegação: não há camada posterior que reconstrua a malha por inferência.
 
 Links não devem ser decorativos. Cada wikilink precisa representar uma relação real de dependência, explicação, evidência, contrato, origem ou continuidade operacional.
 
 ## 19. Problema, não tecnologia
 
-Cada projeto declara, de forma explícita, qual **solução adota para cada problema operacional** — não herda ferramenta por convenção da stack.
+Cada projeto declara, de forma explícita, qual **solução adota para cada problema operacional**, e não herda ferramenta por convenção da stack.
 
 Regra prática:
 
 - Antes de adotar uma ferramenta sugerida, conferir que o **problema** que ela resolve existe no projeto em magnitude suficiente para justificar o custo.
 - Quando o projeto adota solução diferente da que a stack descreve, **declarar a decisão em ADR**, listar a substituição problema-a-problema, e referenciar este princípio.
-- Quando uma decisão dessas existir, ela vence o que a stack indica por convenção — em coerência com o princípio nº 1 ([[principios|comportamento documentado reflete o sistema real]]).
+- Quando uma decisão dessas existir, ela vence o que a stack indica por convenção, em coerência com o princípio nº 1 ([[principios|comportamento documentado reflete o sistema real]]).
 - A stack indica **problemas e a solução que adota**; o projeto confirma ou declara a sua.
 
 Os problemas que este princípio cobre, e a solução que a stack adota para cada um:
@@ -229,7 +229,7 @@ Os problemas que este princípio cobre, e a solução que a stack adota para cad
 | Auditoria estrutural | Agente de IA com prompt explícito |
 | Visualização gráfica | Ferramenta local do usuário, não versionada |
 
-Este princípio é o que autoriza um projeto a **divergir** da solução descrita — e é o mesmo que levou a stack a abandonar uma família inteira de ferramentas que o problema real não justificava. A escolha se declara junto com o princípio nº 11 ([[principios|modos de execução suportados devem ser explícitos]]). Detalhes operacionais em [[operacao-leve|Operação Documental]]; adoção em [[quickstart]].
+Este princípio é o que autoriza um projeto a **divergir** da solução descrita, e é o mesmo que levou a stack a abandonar uma família inteira de ferramentas que o problema real não justificava. A escolha se declara junto com o princípio nº 11 ([[principios|modos de execução suportados devem ser explícitos]]). Detalhes operacionais em [[operacao-leve|Operação Documental]]; adoção em [[quickstart]].
 
 ## 20. Integrações de dados devem partir da fonte primária
 
@@ -255,23 +255,23 @@ A vantagem operacional do intermediário (filtro server-side, SQL, UX) deve ser 
 
 ## 21. O ambiente de execução deve ser reconstruível a partir do repositório
 
-Tudo que roda no servidor deve ser rastreado e versionado no repositório. Se um artefato decide o comportamento do sistema em produção — script, configuração de servidor web, unidade de `cron` ou `systemd`, migração, job agendado — e ele existe **só** na máquina, o projeto perdeu a governança sobre ele sem que nada tenha quebrado ainda.
+Tudo que roda no servidor deve ser rastreado e versionado no repositório. Se um artefato decide o comportamento do sistema em produção (script, configuração de servidor web, unidade de `cron` ou `systemd`, migração, job agendado) e ele existe **só** na máquina, o projeto perdeu a governança sobre ele sem que nada tenha quebrado ainda.
 
 O critério de pronto é objetivo: **alguém que só tem o repositório consegue reconstruir o ambiente.** Não "consegue entender"; consegue reconstruir.
 
-Este princípio complementa o nº 6 ([[principios#6. Configuração deve ser centralizada e auditável|configuração centralizada e auditável]]), que trata de onde a configuração *da aplicação* vive, estendendo a mesma exigência para a configuração *do ambiente* — e o nº 1 ([[principios#1. O comportamento documentado deve refletir o sistema real|comportamento documentado reflete o sistema real]]), porque um artefato que só existe no servidor é documentação que ninguém escreveu.
+Este princípio complementa o nº 6 ([[principios#6. Configuração deve ser centralizada e auditável|configuração centralizada e auditável]]), que trata de onde a configuração *da aplicação* vive, estendendo a mesma exigência para a configuração *do ambiente*, e o nº 1 ([[principios#1. O comportamento documentado deve refletir o sistema real|comportamento documentado reflete o sistema real]]), porque um artefato que só existe no servidor é documentação que ninguém escreveu.
 
-Motivação — o custo aparece tarde e concentrado:
+Motivação: o custo aparece tarde e concentrado:
 
 - a divergência entre o que está no repositório e o que está rodando é **silenciosa**: os dois lados funcionam, e o problema só se materializa quando alguém aplica a versão do repositório por cima da versão viva;
 - reconstruir o procedimento a partir de `changelog`, histórico de commits ou memória de quem operou é arqueologia, e arqueologia erra;
-- a alternativa prática costuma ser não mexer — o ambiente vira intocável porque ninguém sabe o que exatamente há nele;
+- a alternativa prática costuma ser não mexer: o ambiente vira intocável porque ninguém sabe o que exatamente há nele;
 - agentes que operam o projeto só enxergam o repositório: o que não está versionado, para eles, não existe.
 
 Regras práticas:
 
 - **inventariar** o que roda no ambiente e trazer cada artefato para o repositório;
-- quando um artefato **não puder** ser versionado, registrar a exceção com o motivo — o caso legítimo é segredo, e aí o que se versiona é o **template** (ver princípio nº 7);
+- quando um artefato **não puder** ser versionado, registrar a exceção com o motivo: o caso legítimo é segredo, e aí o que se versiona é o **template** (ver princípio nº 7);
 - artefato **gerado** por script continua versionado: geração não é razão para tirar do controle de versão, é razão para versionar também o gerador;
 - **conferir antes de sobrescrever.** Aplicar a versão do repositório sobre um ambiente cuja divergência não foi verificada é a forma mais direta de materializar o estrago que o princípio existe para evitar;
 - registrar o procedimento de deploy e de rollback como runbook em [[documentacao-e-versionamento|documentação do projeto]], não espalhado no `changelog`.
@@ -280,7 +280,7 @@ Quando o projeto executa pipelines ou jobs recorrentes, este princípio anda jun
 
 ## 22. Texto que chega a humano não deve carregar assinatura de máquina
 
-Hoje boa parte do texto de um projeto passa por agente: mensagem de commit, documentação, relatório de rodada, resposta a chamado, proposta enviada a cliente. Quem lê não audita a origem, ele reconhece o padrão. E existe um conjunto pequeno de marcas de superfície que o público já associa a texto gerado, sendo a mais forte delas o **travessão** (`—` e `–`).
+Hoje boa parte do texto de um projeto passa por agente: mensagem de commit, documentação, relatório de rodada, resposta a chamado, proposta enviada a cliente. Quem lê não audita a origem, ele reconhece o padrão. E existe um conjunto pequeno de marcas de superfície que o público já associa a texto gerado, sendo a mais forte delas o **travessão**, tanto o traço longo (U+2014) quanto a meia-risca entre espaços (U+2013).
 
 O motivo é mecânico, não estilístico: o travessão é correto em português e ninguém o digita, porque o teclado ABNT não tem a tecla. Quem escreve à mão usa vírgula, dois-pontos ou parêntese. Quando o travessão aparece três vezes na mesma página, o leitor conclui, certo ou errado, que ninguém escreveu aquilo.
 

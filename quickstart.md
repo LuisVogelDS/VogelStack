@@ -2,9 +2,9 @@
 
 Este guia mostra como instalar a Vogel Stack em outro repositório e operar a documentação no padrão dela.
 
-A operação documental é **uma só**, descrita em [[vogel-stack/operacao-leve|Operação Documental]]: wikilinks curados como malha, link checker determinístico como piso de integridade, e agente de IA sob demanda para auditoria estrutural. **Não há família a escolher** — até 2026-07-16 havia duas, e a dualidade foi removida ([[docs/adr/0002-remover-familia-padrao|ADR 0002]]).
+A operação documental é **uma só**, descrita em [[vogel-stack/operacao-leve|Operação Documental]]: wikilinks curados como malha, link checker determinístico como piso de integridade, e agente de IA sob demanda para auditoria estrutural. **Não há família a escolher**: até 2026-07-16 havia duas, e a dualidade foi removida ([[docs/adr/0002-remover-familia-padrao|ADR 0002]]).
 
-Se o projeto tiver um problema que essa operação não resolve, o princípio nº 19 ([[vogel-stack/principios|Problema, não tecnologia]]) manda declarar a solução alternativa em ADR **do próprio projeto** — não herdar ferramenta por convenção, nem esperar que a stack carregue o aparato por antecipação.
+Se o projeto tiver um problema que essa operação não resolve, o princípio nº 19 ([[vogel-stack/principios|Problema, não tecnologia]]) manda declarar a solução alternativa em ADR **do próprio projeto**, sem herdar ferramenta por convenção nem esperar que a stack carregue o aparato por antecipação.
 
 ## Conexões principais
 
@@ -47,7 +47,7 @@ vogel-stack/
     gamedev.md
 ```
 
-Por causa dessa pasta interna, os wikilinks do projeto-alvo usam o prefixo `vogel-stack/vogel-stack/` — por exemplo `[[vogel-stack/vogel-stack/principios]]`. O que importa é que o link aponte para um arquivo real que o checker consiga resolver.
+Por causa dessa pasta interna, os wikilinks do projeto-alvo usam o prefixo `vogel-stack/vogel-stack/`, por exemplo `[[vogel-stack/vogel-stack/principios]]`. O que importa é que o link aponte para um arquivo real que o checker consiga resolver.
 
 ## 2. Conectar o projeto à stack por wikilinks reais
 
@@ -67,22 +67,22 @@ Tarefas:
 2. Insira links explícitos para arquivos reais da stack sempre que um processo, script,
    job, pipeline, dashboard, artefato ou contrato precisar seguir uma regra específica.
 3. Todo documento novo ou revisado deve nascer conectado (princípio nº 18).
-4. Nada de link decorativo — cada link representa dependência real.
+4. Nada de link decorativo: cada link representa dependência real.
 5. Se a stack está em `vogel-stack/` contendo outra pasta `vogel-stack/`, use o
    prefixo `vogel-stack/vogel-stack/`.
 
 Destinos-guia:
 
-- [[vogel-stack/principios]] — princípios permanentes, fontes de verdade, contratos,
+- [[vogel-stack/principios]]: princípios permanentes, fontes de verdade, contratos,
   identificadores canônicos, observabilidade, semântica de saída.
-- [[vogel-stack/documentacao-e-versionamento]] — papéis dos documentos, quickstart,
+- [[vogel-stack/documentacao-e-versionamento]]: papéis dos documentos, quickstart,
   arquitetura, versionamento, changelog.
-- [[vogel-stack/operacao-agentes]] — execuções por agentes, comandos caros, handoffs,
+- [[vogel-stack/operacao-agentes]]: execuções por agentes, comandos caros, handoffs,
   logs persistentes, política de custo.
-- [[vogel-stack/registro-e-evidencias]] — registry, manifestos por run, rastreabilidade.
-- [[vogel-stack/evolucao-produto]] — mudanças de produto, dashboards, concepção.
-- [[vogel-stack/templates]] — criar ou corrigir documentos padrão.
-- [[vogel-stack/apresentacoes]] — apresentação de reunião: registrar no `AGENTS.md` onde
+- [[vogel-stack/registro-e-evidencias]]: registry, manifestos por run, rastreabilidade.
+- [[vogel-stack/evolucao-produto]]: mudanças de produto, dashboards, concepção.
+- [[vogel-stack/templates]]: criar ou corrigir documentos padrão.
+- [[vogel-stack/apresentacoes]]: apresentação de reunião: registrar no `AGENTS.md` onde
   fica o kit e o acervo, para o agente seguir o método quando o pedido chegar.
 - [[vogel-stack/interface]]: qualquer superfície visual: painel, página, deck,
   ferramenta interna. Recusas da cara média de máquina e como decidir a forma.
@@ -120,13 +120,13 @@ Projeto que já tem uma cópia em `scripts/` troca a chamada (local e CI) pela d
 
 ## 4. Declarar as decisões do projeto em ADR
 
-Pelo princípio nº 19, o projeto declara em ADR próprio qualquer solução que adote diferente da que a stack descreve — listando a substituição problema-a-problema e referenciando o princípio. Modelos em [[vogel-stack/templates|Templates de Documentação]].
+Pelo princípio nº 19, o projeto declara em ADR próprio qualquer solução que adote diferente da que a stack descreve, listando a substituição problema-a-problema e referenciando o princípio. Modelos em [[vogel-stack/templates|Templates de Documentação]].
 
 Se o projeto simplesmente segue a operação da stack, não é preciso ADR para isso: o default é o que está descrito aqui.
 
 ## 5. Auditoria estrutural sob demanda
 
-Não há relatório de grafo materializado. Quando precisar do equivalente — órfãos, weak links, comunidades isoladas — invoque o agente com o prompt-template de [[vogel-stack/operacao-leve|Operação Documental]] e revise a saída antes de aplicar.
+Não há relatório de grafo materializado. Quando precisar do equivalente (órfãos, weak links, comunidades isoladas), invoque o agente com o prompt-template de [[vogel-stack/operacao-leve|Operação Documental]] e revise a saída antes de aplicar.
 
 ## Guias de apoio
 

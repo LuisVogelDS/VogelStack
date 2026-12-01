@@ -23,31 +23,31 @@ Esse fluxo é o padrão quando a etapa for:
 
 *Procedimento em skill: `antes-de-editar`. O texto abaixo é o porquê.*
 
-A [[operacao-agentes#8. Checklist antes de concluir uma alteração|§8]] valida a **saída** de uma alteração. Ela não protege contra o caso inverso: a alteração é impecável, mas o **ponto de partida** estava errado. Trabalho correto sobre base velha sobrescreve trabalho novo — e passa em todo teste de saída, porque nada nele está errado.
+A [[operacao-agentes#8. Checklist antes de concluir uma alteração|§8]] valida a **saída** de uma alteração. Ela não protege contra o caso inverso: a alteração é impecável, mas o **ponto de partida** estava errado. Trabalho correto sobre base velha sobrescreve trabalho novo, e passa em todo teste de saída, porque nada nele está errado.
 
-Em projeto tocado de mais de uma máquina (ou por mais de um agente), o estado local **não sabe** o que foi publicado de outro lugar até alguém perguntar ao remoto. E o Git **não avisa por conta própria**: `git status` só reporta `behind` quando a branch tem upstream configurado. Sem upstream ele diz `working tree clean` — que se lê como "estou em dia", mas significa apenas "não modifiquei nada". A falha é **silenciosa**, contra o [[principios#3. Clareza operacional é tão importante quanto correção técnica|princípio nº 3]] (erros precisam ser visíveis), e a divergência local↔remoto vira dívida **invisível**, contra o [[principios#1. O comportamento documentado deve refletir o sistema real|princípio nº 1]].
+Em projeto tocado de mais de uma máquina (ou por mais de um agente), o estado local **não sabe** o que foi publicado de outro lugar até alguém perguntar ao remoto. E o Git **não avisa por conta própria**: `git status` só reporta `behind` quando a branch tem upstream configurado. Sem upstream ele diz `working tree clean`, que se lê como "estou em dia", mas significa apenas "não modifiquei nada". A falha é **silenciosa**, contra o [[principios#3. Clareza operacional é tão importante quanto correção técnica|princípio nº 3]] (erros precisam ser visíveis), e a divergência local↔remoto vira dívida **invisível**, contra o [[principios#1. O comportamento documentado deve refletir o sistema real|princípio nº 1]].
 
 Antes de implementar, editar código que vai para produção, ou deployar, confirmar:
 
-1. **houve `git fetch` nesta sessão** — sem isso `origin/<branch>` é uma foto velha, e qualquer comparação mente com cara de verdade;
+1. **houve `git fetch` nesta sessão**: sem isso `origin/<branch>` é uma foto velha, e qualquer comparação mente com cara de verdade;
 2. **a branch não está atrás**: `git log --oneline HEAD..origin/<branch>` sai **vazio**. Não usar o `git status` para responder isto;
-3. **a branch tem upstream**: `git rev-parse --abbrev-ref '@{u}'` responde. Se não responde, o Git nunca reportará `behind` nessa branch — configurar com `git branch --set-upstream-to=origin/<branch>` antes de seguir. Clone sem upstream é dívida, não detalhe;
+3. **a branch tem upstream**: `git rev-parse --abbrev-ref '@{u}'` responde. Se não responde, o Git nunca reportará `behind` nessa branch, então configure com `git branch --set-upstream-to=origin/<branch>` antes de seguir. Clone sem upstream é dívida, não detalhe;
 4. **o trabalho não commitado é meu**: pendência no working tree pode ser de outra frente ou sessão; separar antes de misturar com a alteração nova;
-5. **ao chegar numa máquina**, `pull` antes de qualquer coisa — é o passo 0 da rotina, não uma otimização.
+5. **ao chegar numa máquina**, `pull` antes de qualquer coisa, pois é o passo 0 da rotina, não uma otimização.
 
 Sinal de perigo, a combinação que mais engana: **working tree limpo + branch sem upstream**. É o estado que mais parece seguro e menos garante que é.
 
-Este piso é verificável por lint determinístico: `check-sync.ps1` (irmão do [[operacao-agentes#7.4 Link checker determinístico como piso da malha|link checker]]) falha quando a branch está sem upstream ou atrás do remoto. Disciplina humana não escala entre máquinas — script escala.
+Este piso é verificável por lint determinístico: `check-sync.ps1` (irmão do [[operacao-agentes#7.4 Link checker determinístico como piso da malha|link checker]]) falha quando a branch está sem upstream ou atrás do remoto. Disciplina humana não escala entre máquinas, já script escala.
 
-Projeto que consome a stack como submódulo **não precisa copiar o script**: roda direto do submódulo (`./vogel-stack/scripts/check-sync.ps1`), que detecta o superprojeto e checa **o projeto**, não a stack. Copiar criaria uma cópia por repositório para divergir depois — e a prática mostra que o método não pega: na adoção medida em 07/2026, o link checker estava copiado em 2 de 6 consumidores e o `check-quadro` em nenhum, apesar de ambos existirem há tempo. Distribuir pelo submódulo é o mesmo raciocínio do princípio nº 1 aplicado à ferramenta: uma fonte, sem cópia que envelhece calada.
+Projeto que consome a stack como submódulo **não precisa copiar o script**: roda direto do submódulo (`./vogel-stack/scripts/check-sync.ps1`), que detecta o superprojeto e checa **o projeto**, não a stack. Copiar criaria uma cópia por repositório para divergir depois, e a prática mostra que o método não pega: na adoção medida em 07/2026, o link checker estava copiado em 2 de 6 consumidores e o `check-quadro` em nenhum, apesar de ambos existirem há tempo. Distribuir pelo submódulo é o mesmo raciocínio do princípio nº 1 aplicado à ferramenta: uma fonte, sem cópia que envelhece calada.
 
-Ao contrário do link checker, **este não é um checker de CI**: no CI o checkout é sempre fresco, e "atrás do remoto" nunca dispararia lá. É uma trava **local**, na máquina de quem vai implementar, antes de começar — que é exatamente onde a falha acontece.
+Ao contrário do link checker, **este não é um checker de CI**: no CI o checkout é sempre fresco, e "atrás do remoto" nunca dispararia lá. É uma trava **local**, na máquina de quem vai implementar, antes de começar, que é exatamente onde a falha acontece.
 
 O caso que originou esta seção mostra o custo: um agente preparou uma alteração sobre um working tree 23 commits atrás; subi-la teria revertido uma poda de payload já em produção, inflando os artefatos cerca de 7x, no momento exato em que se adicionava a maior carga da base. Nada teria acusado o erro: **teria parecido um sucesso**.
 
 ## 1.2 Mudança que exige ação na outra máquina
 
-O git carrega código e configuração versionada entre máquinas. Não carrega o resto — e é no resto que a troca de máquina quebra em silêncio:
+O git carrega código e configuração versionada entre máquinas. Não carrega o resto, e é no resto que a troca de máquina quebra em silêncio:
 
 - pasta de projeto renomeada ou movida (qualquer ferramenta que case projeto por nome ou caminho de pasta perde o projeto do outro lado);
 - diretório de dados ou configuração que vive **fora** do repositório e mudou de lugar;
@@ -55,9 +55,9 @@ O git carrega código e configuração versionada entre máquinas. Não carrega 
 - dependência de ambiente nova (driver, runtime, chave, credencial em cofre local);
 - dado que não pode atravessar por git e precisa chegar por outra via.
 
-Nada disso aparece num `git status`, num `pull` ou num diff. A regra: **toda mudança dessa natureza deixa um recado num registro versionado, na origem, antes de encerrar a sessão** — com o que fazer do outro lado e, quando couber, uma verificação de disco que prove que foi feito (a pasta existe, a antiga não existe). O registro viaja com o repositório que o hospeda; na chegada à outra máquina, o passo 0 (`pull`) traz o recado, e um ritual de chegada o lê e confere contra o disco real. Recado que depende de alguém lembrar de abrir um arquivo não é recado — a entrega tem de ser ativa (impressa pela rotina de sync, mostrada no painel).
+Nada disso aparece num `git status`, num `pull` ou num diff. A regra: **toda mudança dessa natureza deixa um recado num registro versionado, na origem, antes de encerrar a sessão**, com o que fazer do outro lado e, quando couber, uma verificação de disco que prove que foi feito (a pasta existe, a antiga não existe). O registro viaja com o repositório que o hospeda; na chegada à outra máquina, o passo 0 (`pull`) traz o recado, e um ritual de chegada o lê e confere contra o disco real. Recado que depende de alguém lembrar de abrir um arquivo não é recado: a entrega tem de ser ativa (impressa pela rotina de sync, mostrada no painel).
 
-O mecanismo que isso pede é um **relator**: um ledger versionado com `feito` por máquina, uma CLI de chegada que lê o ledger e confere contra o disco, e um parágrafo curto que todo agente recebe no prompt para saber que precisa avisar. Projeto que consome esta stack e opera de mais de uma máquina segue o mesmo desenho — o essencial é a regra, não a ferramenta.
+O mecanismo que isso pede é um **relator**: um ledger versionado com `feito` por máquina, uma CLI de chegada que lê o ledger e confere contra o disco, e um parágrafo curto que todo agente recebe no prompt para saber que precisa avisar. Projeto que consome esta stack e opera de mais de uma máquina segue o mesmo desenho: o essencial é a regra, não a ferramenta.
 
 Complementar à [[operacao-agentes#1.1 Checklist antes de começar uma alteração|§1.1]]: ela protege o ponto de partida do **código**; esta protege o ponto de partida do **ambiente**.
 
@@ -183,7 +183,7 @@ Regras:
 O custo de uma tarefa deve ser previsto, não descoberto no fim. Regras:
 
 - antes de mergulhar, **estimar o custo aproximado** de tokens/créditos da tarefa;
-- se a projeção for alta (regra prática: acima de ~70k tokens, ou muito acima da média de tarefas similares), **avisar o usuário logo no início** — antes de executar — explicando o porquê e oferecendo recortes menores;
+- se a projeção for alta (regra prática: acima de ~70k tokens, ou muito acima da média de tarefas similares), **avisar o usuário logo no início** (antes de executar), explicando o porquê e oferecendo recortes menores;
 - deixar a decisão de gastar com o usuário; não assumir que escopo grande está autorizado só porque foi pedido em uma frase;
 - calibração de referência: tarefas bem escopadas (uma feature, um bug, um conjunto coerente de edições) custam tipicamente uma fração disso. Estouro muito acima da média quase sempre indica escopo grande demais **ou** atrito de ambiente (ver 2.2), não trabalho útil;
 - em orquestração com várias frentes ([[operacao-agentes#1.5 Orquestração: várias frentes em paralelo|§1.5]]), a estimativa é do conjunto. Tarefa paralelizada ultrapassa o limiar com facilidade, e o aviso existe para o usuário decidir sabendo, não para desestimular a divisão;
@@ -265,7 +265,7 @@ Um motor de orquestração pode injetar em todo agente uma diretriz curta. A sta
 Ambiente de ferramentas instável é uma das maiores fontes de desperdício silencioso de créditos. Quando as ferramentas falharem de forma intermitente (ex.: erro de carga de biblioteca, flush de chamadas duplicadas, mesma saída repetida em bloco):
 
 - **parar cedo e avisar o usuário** em vez de insistir contra a instabilidade;
-- **não re-disparar comandos pesados** (build completo, scan de diretório inteiro, leitura de arquivos grandes) durante a instabilidade — cada saída grande permanece no contexto e é **re-cobrada a cada turno**, então re-execução cega multiplica o custo de forma composta;
+- **não re-disparar comandos pesados** (build completo, scan de diretório inteiro, leitura de arquivos grandes) durante a instabilidade: cada saída grande permanece no contexto e é **re-cobrada a cada turno**, então re-execução cega multiplica o custo de forma composta;
 - preferir buscas estreitas (arquivo ou linhas específicas) a varreduras amplas;
 - quando o usuário souber de antemão que o ambiente está instável, sinalizar ao agente para que ele ajuste a tática desde o começo.
 
@@ -387,28 +387,28 @@ Esse handoff deve concentrar:
 
 Projetos acumulam **fontes de demanda**: handoffs (§7.1, a fonte canônica), mas também issues, entradas de `intake/`, TODOs. Cada uma deixa "próximos passos" e "decisões em aberto" que envelhecem em ritmos diferentes: parte já foi entregue, parte ainda vale, parte morreu. Ler fonte a fonte para descobrir o que continua aberto é retrabalho, e fonte antiga lida como se fosse atual confunde plano com estado real.
 
-O padrão é manter um **quadro único de trabalho** (ex.: `docs/handoffs/_QUADRO.md`, ou `docs/_QUADRO.md` quando não houver handoffs) conciliado a partir de todas as fontes. Não é um backlog paralelo: é a **projeção viva** do que segue aberto, derivada das fontes e checada contra o repositório. É uma **fila, não um arquivo** — mostra o presente em aberto, não guarda o histórico do que fechou.
+O padrão é manter um **quadro único de trabalho** (ex.: `docs/handoffs/_QUADRO.md`, ou `docs/_QUADRO.md` quando não houver handoffs) conciliado a partir de todas as fontes. Não é um backlog paralelo: é a **projeção viva** do que segue aberto, derivada das fontes e checada contra o repositório. É uma **fila, não um arquivo**: mostra o presente em aberto, não guarda o histórico do que fechou.
 
-**Backlog é status, não arquivo.** O ⚪ do quadro **é** o backlog do projeto: não mantenha um `IMPROVEMENTS.md`, `TODO.md` ou `BACKLOG.md` paralelo — um arquivo desses vira um segundo board competindo pela prioridade, exatamente o conflito que o quadro existe para eliminar. Quando um item precisa de mais que uma linha (um DDL, um plano de features, um diagnóstico), o detalhe vira um **spec doc por tema** — uma fonte de demanda como outra qualquer — e a linha do quadro **linka** a spec em vez de duplicá-la. Ideia crua ou spec funda vive no intake até ser **promovida** a ⚪ quando vira candidata real; a promoção passa pelo gate de [[evolucao-produto|Evolução de Produto e Arquitetura]] ("nem toda melhoria vale a pena depois que um brainstorm redefiniu a direção"). O quadro carrega o backlog **de registro**, não o depósito de "algum dia".
+**Backlog é status, não arquivo.** O ⚪ do quadro **é** o backlog do projeto: não mantenha um `IMPROVEMENTS.md`, `TODO.md` ou `BACKLOG.md` paralelo: um arquivo desses vira um segundo board competindo pela prioridade, exatamente o conflito que o quadro existe para eliminar. Quando um item precisa de mais que uma linha (um DDL, um plano de features, um diagnóstico), o detalhe vira um **spec doc por tema** (uma fonte de demanda como outra qualquer), e a linha do quadro **linka** a spec em vez de duplicá-la. Ideia crua ou spec funda vive no intake até ser **promovida** a ⚪ quando vira candidata real; a promoção passa pelo gate de [[evolucao-produto|Evolução de Produto e Arquitetura]] ("nem toda melhoria vale a pena depois que um brainstorm redefiniu a direção"). O quadro carrega o backlog **de registro**, não o depósito de "algum dia".
 
-**Reconciliação — o que entra no quadro:**
+**Reconciliação: o que entra no quadro:**
 
-- cada item é reconciliado contra o **estado real** — git, `reports/`, código, changelog —, não contra o que a fonte dizia que ia acontecer (instancia o [[principios#1. O comportamento documentado deve refletir o sistema real|princípio nº 1]]);
-- item ainda aberto **sobe** para o quadro; fonte com tudo fechado **desce** para o arquivo (`docs/handoffs/legado/` ou equivalente) — arquivar não perde nada, porque o que estava aberto já foi capturado no quadro;
+- cada item é reconciliado contra o **estado real** (git, `reports/`, código, changelog), não contra o que a fonte dizia que ia acontecer (instancia o [[principios#1. O comportamento documentado deve refletir o sistema real|princípio nº 1]]);
+- item ainda aberto **sobe** para o quadro; fonte com tudo fechado **desce** para o arquivo (`docs/handoffs/legado/` ou equivalente): arquivar não perde nada, porque o que estava aberto já foi capturado no quadro;
 - classificar cada item por status legível: 🔴 prioridade · 🟡 em andamento · ⚪ pendente (backlog válido) · 🗄️ defasado (morto, mantido por memória) · ✅ concluído (transitório, ver abaixo);
 - manter uma tabela **fonte → veredito** (ativo / legado-concluído / legado-defasado), para que arquivar uma fonte seja decisão auditável e não um sumiço;
 - registrar a data da **última reconciliação** e a contagem de fontes (ativas vs legado-candidatas);
 - a reconciliação é periódica e **disparada pelo usuário**, não automática: mover fonte para o legado é decisão de quem conhece o estado do projeto.
 
-**Drenagem — para onde vai o item concluído:**
+**Drenagem: para onde vai o item concluído:**
 
 O ✅ é **transitório**: não é uma coluna onde tarefas se acumulam, é um marcador de "isto saiu, drena e remove". Deixar ✅ morar no quadro o transforma, devagar, num changelog ruim e desestruturado. O destino durável segue um **funil**:
 
-- **sempre → changelog** (`docs/changelog.md`): toda entrega vira uma linha datada e granular. É o sink universal — um item do quadro ≈ uma entrada do changelog. Liga ao [[principios#9. Versionamento e rastreabilidade não são opcionais|princípio nº 9]] e ao [[documentacao-e-versionamento#3.05 Workflows com commit automático e mensagem genérica|protocolo de encerramento de rodada]];
-- **quando vira arco de versão → versionamento** (`docs/versionamento.md`): se o conjunto de entregas constitui ou avança uma versão (nova capacidade, mudança de produto ou de arquitetura), o arco é registrado **no nível da versão** — escopo, motivação, status (estável/alpha/futuro). Não é cópia 1:1 do item: é o **rollup** editorializado das entregas que o changelog já logou;
+- **sempre → changelog** (`docs/changelog.md`): toda entrega vira uma linha datada e granular. É o sink universal: um item do quadro ≈ uma entrada do changelog. Liga ao [[principios#9. Versionamento e rastreabilidade não são opcionais|princípio nº 9]] e ao [[documentacao-e-versionamento#3.05 Workflows com commit automático e mensagem genérica|protocolo de encerramento de rodada]];
+- **quando vira arco de versão → versionamento** (`docs/versionamento.md`): se o conjunto de entregas constitui ou avança uma versão (nova capacidade, mudança de produto ou de arquitetura), o arco é registrado **no nível da versão**: escopo, motivação, status (estável/alpha/futuro). Não é cópia 1:1 do item: é o **rollup** editorializado das entregas que o changelog já logou;
 - **depois → poda**: na reconciliação seguinte, a linha ✅ já registrada no changelog sai do quadro.
 
-Changelog e versionamento **não se fundem** e têm cadências distintas: o changelog é drenado continuamente, item a item ("o quê / efeito / data"); o versionamento é reconciliado nas fronteiras de versão, resumindo o changelog desde a última versão ("por quê / escopo / status"). Essa divisão de trabalho é o que mantém os dois abastecidos sem duplo-registro manual — e evita a deriva clássica de changelog atrasado, que nada mais é do que trabalho concluído que nunca foi drenado.
+Changelog e versionamento **não se fundem** e têm cadências distintas: o changelog é drenado continuamente, item a item ("o quê / efeito / data"); o versionamento é reconciliado nas fronteiras de versão, resumindo o changelog desde a última versão ("por quê / escopo / status"). Essa divisão de trabalho é o que mantém os dois abastecidos sem duplo-registro manual, e evita a deriva clássica de changelog atrasado, que nada mais é do que trabalho concluído que nunca foi drenado.
 
 Assim o quadro mantém honesta a distinção entre estado atual e legado de [[documentacao-e-versionamento#4. Distinção entre estado atual, experimental e futuro|Documentação e Versionamento §4]]: a fonte é o registro do momento; o quadro é o presente em aberto; changelog e versionamento são o passado materializado, rastreável contra [[registro-e-evidencias|evidência operacional]]. A drenagem e o frescor da reconciliação são verificáveis por um lint determinístico (`scripts/check-quadro.ps1`, irmão do [[operacao-agentes#7.4 Link checker determinístico como piso da malha|link checker]]): ele falha se o quadro acumula uma seção de concluídos em vez de drenar, ou se a reconciliação fica velha demais. Modelo copiável em [[templates|Templates]] (§7.1).
 
@@ -465,7 +465,7 @@ Wikilink quebrado é dívida visível ([[principios|princípio nº 19]]). Recome
 - manter um **link checker determinístico** (script, sem dependência de LLM) que valida que todo `[[wikilink]]` aponta para arquivo existente;
 - rodar o checker localmente antes de fechar rodada documental;
 - rodar o checker em CI (GitHub Action ou equivalente) em push/PR para branch principal;
-- falhar a CI em link quebrado — wikilink que aponta para nada confunde tanto humano quanto agente.
+- falhar a CI em link quebrado: wikilink que aponta para nada confunde tanto humano quanto agente.
 
 Esse piso é essencial, não acessório: não há relatório materializado para acusar inconsistência, então o checker é a única rede automática da malha ([[operacao-leve|Operação Documental]]).
 
@@ -482,9 +482,9 @@ Antes de encerrar uma entrega, validar:
 5. se a mudança não introduziu regressão óbvia nas áreas principais;
 6. se o projeto usa workflow de commit automático com mensagem genérica (ver [[documentacao-e-versionamento#3.05 Workflows com commit automático e mensagem genérica|Workflows com commit automático]]), entrada nova no topo de `docs/changelog.md` é parte do encerramento e deve sair antes do sync;
 7. se o projeto tem submódulos e o script de sync não entra neles, o `git push` dentro do submódulo precisa ser feito manualmente antes do sync principal, ou o repositório pai vai empurrar um ponteiro para commit inexistente no remoto;
-8. se a rodada tocou em `.md`, o **link checker** ([[operacao-agentes#7.4 Link checker determinístico como piso da malha|seção 7.4]]) passou — wikilinks novos resolvem para arquivos reais;
-9. se a rodada criou ou alterou algo que passa a **rodar no ambiente** (script de deploy, config de servidor web, `cron`, `systemd`, job agendado), o artefato entrou versionado no repositório — ou a exceção ficou registrada com o motivo. Ver [[principios#21. O ambiente de execução deve ser reconstruível a partir do repositório|princípio nº 21]];
-10. se a rodada escreveu texto para humano (documentação, mensagem de commit, relatório, página publicada), ele saiu **sem travessão** e sem os tiques vizinhos, pelo [[principios#22. Texto que chega a humano não deve carregar assinatura de máquina|princípio nº 22]]. Um `grep` por `—` antes de fechar resolve.
+8. se a rodada tocou em `.md`, o **link checker** ([[operacao-agentes#7.4 Link checker determinístico como piso da malha|seção 7.4]]) passou: wikilinks novos resolvem para arquivos reais;
+9. se a rodada criou ou alterou algo que passa a **rodar no ambiente** (script de deploy, config de servidor web, `cron`, `systemd`, job agendado), o artefato entrou versionado no repositório, ou a exceção ficou registrada com o motivo. Ver [[principios#21. O ambiente de execução deve ser reconstruível a partir do repositório|princípio nº 21]];
+10. se a rodada escreveu texto para humano (documentação, mensagem de commit, relatório, página publicada), ele saiu **sem travessão** e sem os tiques vizinhos, pelo [[principios#22. Texto que chega a humano não deve carregar assinatura de máquina|princípio nº 22]]. Um `grep` pelo travessão (U+2014, que o `rg` acha com `\x{2014}`) antes de fechar resolve.
 11. se a rodada dividiu o projeto com outro agente, a linha no registro de presença foi apagada e os recursos ocupados foram liberados ([[operacao-agentes#1.3 Convivência: mais de um agente no mesmo projeto|§1.3]]);
 12. se o repositório é do próprio usuário, a entrega saiu commitada **e publicada** ([[operacao-agentes#1.4 Commit e publicação seguem o dono do repositório|§1.4]]);
 13. se a rodada foi orquestrada em frentes, nenhuma ficou rodando sem ser recolhida, e a entrega que sai da máquina passou por revisão de contexto limpo ([[operacao-agentes#1.5 Orquestração: várias frentes em paralelo|§1.5]]);
