@@ -145,6 +145,8 @@ O plano é a peça que mais pesa. Para cada frente, o orquestrador escreve um co
 
 Frente que altera arquivos em território vizinho de outra trabalha isolada num worktree próprio ([[operacao-agentes#1.3 Convivência: mais de um agente no mesmo projeto|§1.3]]). Frente que só lê não precisa de isolamento. Já a passagem de forma em lote (tirar travessão, trocar fim de linha, renomear) toma por território tudo o que toca, e por isso ou recebe a lista de arquivos recortada, ou roda sozinha, antes ou depois das frentes de conteúdo.
 
+Frente cuja branch parte da branch de integração de outra pessoa, e não da principal, carrega os commits dela e fica presa à ordem em que ela for fundida. Essa dependência se declara no relato, e o conflito se vê cedo com um ensaio de fusão só com git (`git merge-tree --write-tree <alvo> <frente>`, que sai com 1 quando há conflito). Por não precisar de worktree nem de build, o ensaio não custa máquina e pode rodar a cada entrega.
+
 Já a sessão paralela com quem o dono conversa direto (colega do orquestrador, sessão irmã), adotada em 03/11/2026 a partir de um projeto de jogo, segue três regras: trabalha num worktree próprio desde o primeiro arquivo, entrega por commit avisando o orquestrador do hash, e deixa o recurso caro de máquina (motor de jogo, montagem, build) com o orquestrador, que junta as partes.
 
 Planejar em conjunto também serve para decidir, não só para executar. Numa pergunta de desenho, algumas frentes independentes, com ângulos diferentes (custo, risco, simplicidade, o que já existe no projeto) e sem ver umas às outras, seguidas de uma síntese do orquestrador, reduzem o viés de uma leitura única. Discordância entre elas é informação: vai para o usuário, não é apagada na síntese.
@@ -170,15 +172,19 @@ Quando o dono aponta um defeito numa revisão e a correção melhora a entrega, 
 
 Quando o dono deixa o trabalho rodando e vai dormir, o plano e o contrato continuam valendo, mas some quem responde às dúvidas. Assim, o orquestrador decide pelo padrão sensato, registra a decisão no lugar de costume do projeto (quadro, ADR, nota de passagem) e guarda a pergunta para a nota final. Já a decisão que é do dono por natureza (negócio, dinheiro, cliente, publicação, o que não se desfaz) não se toma: implementa-se a opção conservadora, se houver, e a escolha fica listada para a manhã. Achado desse tipo, como uma página no ar que contraria o que o próprio projeto vetou, sobe no relato assim que aparece, e não só no fim.
 
-Havendo um orquestrador acima, o relato tem ritmo fixo: um plano curto antes do primeiro disparo, com as entregas em ordem; uma linha a cada entrega fechada, com o hash do commit; e um resumo no fim com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono. O prazo, por sua vez, se declara em horas: uma a partir da qual não se abre trabalho novo e outra em que tudo precisa estar commitado e anotado. Por isso o orquestrador confere o relógio entre as ondas de disparo.
+Havendo um orquestrador acima, o relato tem ritmo fixo: um plano curto antes do primeiro disparo, com as entregas em ordem; uma linha a cada entrega fechada, com o hash do commit; e um resumo no fim com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono. Como o endereço de quem orquestra pode mudar a cada retomada (sessão nova, nome novo), as frentes o acham por um apelido estável combinado no disparo, e não pelo último nome que viram. O prazo, por sua vez, se declara em horas: uma a partir da qual não se abre trabalho novo e outra em que tudo precisa estar commitado e anotado. Por isso o orquestrador confere o relógio entre as ondas de disparo.
 
 O teto de agentes simultâneos é da máquina, e não da sessão. Na rodada de origem, as frentes somadas levaram o processador a 100%, o painel que hospedava as sessões travou e foi reiniciado, e todo subagente em execução morreu sem devolver nada. Os hooks que rodam a cada comando também passaram a estourar o tempo e a barrar comandos inofensivos. Daí três regras:
 
-- poucos agentes ao mesmo tempo, contando todas as frentes da máquina, e build ou bateria pesada um por vez;
+- poucos agentes ao mesmo tempo, contando todas as frentes da máquina, e build ou bateria pesada um por vez. Quando os worktrees dividem a pasta de saída do build e a ferramenta trava essa pasta, a fila vem da própria ferramenta;
 - busca em repositório com dependências instaladas usa ferramenta que respeita o `.gitignore`, pois um `grep -r` que entra no `node_modules` ocupa a máquina por minutos;
 - commit a cada entrega, que é o que faz a queda custar só o que estava em voo.
 
+O servidor que hospedava os agentes travou outras duas vezes na mesma noite, e por outro motivo: um orquestrador consultava em laço a rota de estado mais pesada dele. Estado de outro processo se lê pela rota leve, ou se espera a notificação de que ele terminou, e a consulta pesada nunca entra em laço. Reiniciar esse servidor, por sua vez, mata o turno em curso e os subagentes de fundo sem retorno.
+
 Depois de uma queda, a retomada começa pelo disco e não pela memória da conversa: branch, commits, working tree, worktrees e o que as frentes deixaram escrito. Só se redispara o que morreu sem deixar resultado, porque redisparar tudo duplica o trabalho e pode pôr duas frentes no mesmo arquivo.
+
+Regra que chega no meio da rodada soma prática e não troca o pedido. Na rodada de origem, as regras de operação que chegaram durante a noite puxaram uma frente para trabalho de infraestrutura, e ela largou o que o pedido mandava até o dono lembrar que o guia era o pedido original. Por isso, a cada atualização, do dono ou do orquestrador acima, quem orquestra relê o pedido e confere se o trabalho em curso ainda serve a ele. A retomada depois de queda pede a mesma releitura, pois é quando a memória do pedido está mais fraca.
 
 ### Custo
 
