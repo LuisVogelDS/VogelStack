@@ -36,6 +36,7 @@ Regras de operação aqui:
 
 ## Em qualquer projeto
 
+- Plano não estima prazo em tempo humano: avalia estratégia, risco e qualidade, e na dúvida pede prova curta com agente (princípio nº 25 em [[vogel-stack/principios|Princípios Gerais]]).
 - Documentos novos nascem **já conectados** via wikilinks reais (princípio nº 18). Sem links decorativos.
 - Wikilinks usam a sintaxe `[[caminho/sem/extensao]]` ou `[[caminho|alias]]`.
 - Quando este repositório for atualizado, os projetos que o consomem como submódulo recebem o upgrade via `git submodule update --remote --merge vogel-stack`.

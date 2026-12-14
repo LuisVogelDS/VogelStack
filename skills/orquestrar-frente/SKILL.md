@@ -17,7 +17,7 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 - Depois, diagnóstico numa leva só, um leitor por território de código (não por pedido). Pergunta nova sobre território já lido vai ao agente que o leu.
 - O custo de cada item sai do diagnóstico, nunca de palpite. Item de gosto vira pergunta de design ao dono.
 - O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado em rodadas anteriores sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato, e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado. Em 09/11/2026, seis pedidos de um jogo voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
-- Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo (ou ao orquestrador acima, se o dono não está; ver §6).
+- Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo em tokens e cota (prazo em tempo humano não se estima, ver o princípio nº 25 em [[vogel-stack/principios|Princípios Gerais]]) (ou ao orquestrador acima, se o dono não está; ver §6).
 
 ## 3. Contrato de frente (um por frente)
 
@@ -74,7 +74,7 @@ Vale quando o dono deixou o trabalho rodando (rodada noturna) ou quando há um o
 - **Dono ausente:** não pergunte nem espere. Decida pelo padrão sensato, registre a decisão onde o projeto registra (quadro, ADR, nota de passagem) e guarde a pergunta para a nota final. Decisão do dono por natureza (negócio, dinheiro, cliente, publicação, irreversível) não se toma: faça a opção conservadora, se houver, e liste a escolha para a manhã. Achado desse tipo (página no ar que contraria o que o projeto vetou) sobe no relato na hora.
 - **Orquestrador acima:** plano curto antes do primeiro disparo, com as entregas em ordem; uma linha por entrega fechada, com o hash; resumo final com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono. O endereço dele pode mudar a cada retomada: ache-o pelo apelido estável combinado no disparo, e não pelo último nome visto.
 - **O pedido é o guia:** regra que chega no meio da rodada soma prática e não troca o pedido. A cada atualização, do dono ou de cima, e a cada retomada, releia o pedido original e confira se o trabalho em curso ainda serve a ele; frente puxada para infraestrutura que ninguém pediu volta ao pedido.
-- **Prazo em horas:** hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
+- **Prazo em horas:** a janela de relógio que o dono deu (não é estimativa de esforço): hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
 - **A máquina é de todos:** o teto de agentes simultâneos soma as frentes da máquina, e build ou bateria pesada roda um por vez (worktrees que dividem a pasta de saída do build ganham a fila da própria ferramenta, quando ela trava a pasta). Busca em repo com dependências instaladas vai por ferramenta que respeita o `.gitignore`, nunca `grep -r` dentro de `node_modules`.
 - **O servidor dos agentes não se cutuca:** estado de outro processo se lê pela rota leve ou pela notificação, e a rota pesada de estado nunca entra em laço, pois foi o que o travou duas vezes numa noite. Reiniciá-lo mata o turno e os subagentes de fundo sem retorno.
 - **Commit a cada entrega:** é o que faz uma queda custar só o que estava em voo.

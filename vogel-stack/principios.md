@@ -334,3 +334,16 @@ Regras práticas:
 - a decisão visual se toma olhando uma prancha lado a lado, e quem decide é uma pessoa.
 
 O método completo, com a tabela de recusas, os valores que funcionaram e onde estão as implementações de referência, está em [[interface|Interface com assinatura própria]].
+
+## 25. Prazo em tempo humano não entra no plano
+
+Estimativa de horas, dias ou semanas de trabalho humano não se faz e não decide nada. Esses números nasceram de um mundo sem agentes e erram por ordens de grandeza, de modo que um plano guiado por eles escolhe o caminho errado com aparência de prudência.
+
+O caso que fixou a regra, em 14/12/2026: numa conversa de planejamento, o agente adotou a estimativa de um colega feita antes da IA (de 5 a 7 semanas para portar um servidor, mais 2 para o banco e 1 para o assistente) e raciocinou com ela, dizendo que seriam "semanas de agente" e que isso punha o lançamento em risco. Depois se soube que o colega já tinha portado o servidor inteiro numa manhã, com 77 de 78 testes de paridade passando. A estimativa não era prudente, apenas velha, e quase levou a descartar o caminho que melhor servia ao produto.
+
+Regras práticas:
+
+- **o plano avalia estratégia, risco, dependências e qualidade do produto.** Ele escolhe o caminho que dá o melhor produto, e nenhuma opção cai por "demorar mais";
+- **na dúvida se algo cabe, prova curta com agente.** Um protótipo, um corte do trabalho ou um teste de paridade respondem em minutos o que o palpite erra por semanas;
+- **estimativa que chega de fora** (de uma pessoa, de um documento antigo) entra no plano citada como referência de antes da IA, e não como restrição;
+- **seguem valendo** o custo em tokens e cota ([[operacao-agentes#2.1 Orçamento de tokens e alerta antecipado|§2.1]]), o tempo de máquina medido (build, bateria) e o prazo de calendário que o dono der, como lançamento ou reunião. A diferença está na origem: esses números são medidos ou dados, e não adivinhados.

@@ -204,7 +204,7 @@ Regras:
 
 O custo de uma tarefa deve ser previsto, não descoberto no fim. Regras:
 
-- antes de mergulhar, **estimar o custo aproximado** de tokens/créditos da tarefa;
+- antes de mergulhar, **estimar o custo aproximado** de tokens/créditos da tarefa (a estimativa é de tokens e créditos, nunca de prazo em tempo humano, conforme o princípio nº 25 em [[principios]]);
 - se a projeção for alta (regra prática: acima de ~70k tokens, ou muito acima da média de tarefas similares), **avisar o usuário logo no início** (antes de executar), explicando o porquê e oferecendo recortes menores;
 - deixar a decisão de gastar com o usuário; não assumir que escopo grande está autorizado só porque foi pedido em uma frase;
 - calibração de referência: tarefas bem escopadas (uma feature, um bug, um conjunto coerente de edições) custam tipicamente uma fração disso. Estouro muito acima da média quase sempre indica escopo grande demais **ou** atrito de ambiente (ver 2.2), não trabalho útil;
