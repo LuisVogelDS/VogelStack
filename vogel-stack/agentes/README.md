@@ -17,4 +17,6 @@ O roteamento de modelo mora na definição do agente (campos `model` e `effort` 
 
 Os três que antecedem ou conferem uma entrega se distinguem pelo que recebem. O arquiteto vem antes de implementar e devolve o plano. O revisor vem depois, em mudança que não é trivial, e lê o pedido e o diff sem a conclusão de quem fez, atrás de defeito de correção. Já o validador só confere uma lista pronta, quando o risco justifica, e devolve um laudo.
 
+Todos os tipos levam a mesma regra de busca: arquivo e texto se procuram com Glob e Grep ou `git grep`, sempre com o caminho do projeto, e nunca com `find /`, `grep -r` ou `dir /s` a partir da raiz do disco, nem em segundo plano, porque uma busca assim já travou a máquina por meia hora.
+
 Os modelos não trazem ferramenta específica de um ambiente (um MCP de navegador, por exemplo). Quem precisar dela acrescenta o nome à linha `tools` da sua cópia. Depois de copiar, vale ajustar a `description`, porque é ela que o Claude lê para decidir quando delegar a cada tipo.
