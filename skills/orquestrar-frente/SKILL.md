@@ -5,11 +5,24 @@ description: Divide um trabalho em frentes paralelas e delega a subagentes, com 
 
 # Orquestrar frentes
 
+## 0. O papel
+
+<!-- papel:ini -->
+Com o modo de orquestrar ligado, a conversa orquestra e não executa. Assim, o orquestrador fica com a leitura curta, com os próprios documentos, com os prints e com a decisão, e todo pedido vira frente, até o pequeno.
+
+- **Faz direto:** ler para planejar e conferir (Read, Grep, Glob, `git status`, `git log`, `git diff`, `git merge-tree`, a saída de uma frente); escrever o que é dele (registro de pedidos, plano, contrato de frente, relatório, quadro) e commitar esses documentos; abrir 2 ou 3 prints que a frente já tirou.
+- **Não faz direto:** editar código ou teste, rodar bateria, build ou teste de tela, nem fazer merge, commit ou push de código.
+- **Quem integra é o executor da própria frente.** Ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o mecânico arruma quadro, changelog e worktrees.
+- **Conferência:** o revisor entra em mudança não trivial, isto é, a que muda comportamento; texto, documento e renomeação local dispensam. O que não passou volta à frente, ou a um corretor, com o problema descrito.
+- **Exceção declarada:** se o orquestrador decidir agir direto, diz o motivo na mesma mensagem; sem motivo, é deslize.
+- **Perdeu o papel?** Depois de uma compactação ou de uma retomada, releia esta seção e as frentes em voo antes de agir.
+<!-- papel:fim -->
+
 ## 1. Dividir ou não
 
 Divida quando as frentes são independentes (ou só se encontram no fim), cada uma cabe num contexto e volta como conclusão curta, e a conclusão vale mais ao orquestrador que o material bruto.
 
-Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos arquivos, ou cada passo depende do anterior. Medida de "cabe": o orquestrador faz direto o que fecha em umas 15 chamadas e sem recurso caro de máquina; acima disso, vai para um tipo.
+Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos arquivos, ou cada passo depende do anterior. Medida de "cabe", só quando ninguém declarou o papel da §0: o que fecha em umas 15 chamadas e sem recurso caro de máquina pode ficar numa sessão só; acima disso, vai para um tipo. Com o papel ligado, a medida não vale, e todo pedido vira frente.
 
 ## 2. Coletar, diagnosticar, planejar
 
@@ -27,7 +40,7 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 4. Critério de pronto: como o orquestrador saberá que terminou bem.
 5. Orçamento: teto de turnos (em geral 2; o segundo fecha sem pedir terceiro), cada teste roda uma vez, poucas imagens, o que cortar primeiro. Vai no prompt do primeiro disparo.
 
-Frente que altera território vizinho trabalha num worktree próprio; frente que só lê não precisa. Passagem de forma em lote (travessão, fim de linha, renomeação) toma por território tudo o que toca: recorte a lista de arquivos ou rode-a sozinha, antes ou depois das frentes de conteúdo. Frente cuja branch parte da branch de integração de outra pessoa fica presa à ordem de fusão dela: declare isso no relato e ensaie a fusão só com git a cada entrega (`git merge-tree --write-tree <alvo> <frente>`, saída 1 quando há conflito), que não pede worktree nem build. Frentes que dividem recurso caro (motor de jogo, build, bateria) não o usam: escrevem código e testes, conferem com checagem barata e entregam. O orquestrador roda tudo numa sessão só e chama o corretor apenas para o que falhar.
+Frente que altera território vizinho trabalha num worktree próprio; frente que só lê não precisa. Passagem de forma em lote (travessão, fim de linha, renomeação) toma por território tudo o que toca: recorte a lista de arquivos ou rode-a sozinha, antes ou depois das frentes de conteúdo. Frente cuja branch parte da branch de integração de outra pessoa fica presa à ordem de fusão dela: declare isso no relato e ensaie a fusão só com git a cada entrega (`git merge-tree --write-tree <alvo> <frente>`, saída 1 quando há conflito), que não pede worktree nem build. Frentes que dividem recurso caro (motor de jogo, build, bateria) não o usam: escrevem código e testes, conferem com checagem barata e entregam. A integração roda numa sessão só, num executor, que chama o corretor apenas para o que falhar.
 
 Frente em repo Unity: se o plugin `vogel-stack-gamedev` estiver instalado, o prompt de disparo começa pelo bloco fixo da skill `vogel-stack-gamedev:brief-repo-unity` (repo e versão, leitura obrigatória, regra da fila, git, formato do relatório); o contrato acima vem depois dele.
 
