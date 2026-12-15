@@ -276,6 +276,10 @@ Juntar trabalho para poupar recurso caro de máquina (uma sessão de motor, um b
 
 Na execução dessa mesma rodada (11/10/2026), nove frentes abriam o motor de jogo cada uma por si, numa fila única. Ficavam de 15 a 20 minutos esperando a vez, e as execuções esbarravam na compilação pela metade de outra frente: uma delas gastou a única execução que tinha num erro alheio. Em meia hora, os agentes somaram 10,2 milhões de tokens equivalentes, boa parte em espera e retrabalho.
 
+### Laço de vigia com saída própria
+
+Uma rodada longa acompanha a bateria por um laço de vigia, e o monitor do agente tem teto de tempo. No Windows, contudo, parar ou deixar expirar o monitor encerra só o bash que ele abriu, e o script do laço fica órfão, rodando sem ninguém que o leia. Em 15/12/2026, um vigia rearmado a cada 30 minutos somou 11 cópias numa tarde, e o de outra rodada, de 13/12, somou 13. Juntos, faziam a máquina criar uns 1.556 processos por minuto, cada um varrido pelo antivírus, com a máquina já sem folga. Por isso, o laço de vigia tem saída própria: sai sozinho antes do teto do monitor (28 minutos para o teto de 30), grava o PID e encerra a cópia anterior ao começar, e consulta pouco, com um `find -newer` a cada 15 s no lugar de `ls` e `wc` por arquivo e o estado da bateria a cada 5 minutos. Ao parar um monitor antes da hora, confere-se pelo nome do script que o processo saiu, e ele se encerra pelo PID se não saiu.
+
 ### Procedimentos como skills
 
 Os procedimentos desta seção e da §1.5 vivem como skills em `skills/`, distribuídas pelo plugin `vogel-stack` (instalação no [[quickstart#Instalar as skills em todos os projetos|quickstart]]): `orquestrar-frente` (contrato de frente, orçamento, tipo e escalada, recolhimento), `revezar-turno` (nota de passagem) e `antes-de-editar` (§1.1 a §1.3). O corpo desta seção continua sendo a referência e o porquê; a skill traz só o procedimento. Quando divergirem, vale o corpo, e a skill se corrige.
