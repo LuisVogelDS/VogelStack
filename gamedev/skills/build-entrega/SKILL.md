@@ -1,6 +1,6 @@
 ---
 name: build-entrega
-description: Gera a build de um jogo Unity para entregar. Use quando o pedido for "gerar a build", "me dá um atalho para jogar", "manda uma versão para o colega" ou ao fechar uma rodada com build. Faz a build pela fila do Unity, cria o atalho na área de trabalho, zipa com data e commit quando for para colega e registra a linha em docs/builds.md ou no changelog.
+description: Gera a build de um jogo Unity para entregar. Use quando o pedido for "gerar a build", "me dá um atalho para jogar", "manda uma versão para o colega" ou ao fechar uma rodada com build. Vale para build local de jogo e para versão a enviar a colega.
 ---
 
 # Build para entregar
