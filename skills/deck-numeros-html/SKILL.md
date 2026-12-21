@@ -29,8 +29,9 @@ Ao responder, termine citando o caminho do HTML montado entre crases, como o `mo
 
 Depois de cada montagem:
 
+0. **Verificador de texto (falha dura, antes de entregar).** `python ${CLAUDE_SKILL_DIR}/scripts/verificar_texto.py <html> --dados dados.json --texto`. Reprova, com linha e motivo e saída 1, travessão, abertura encenada ("Imagine...", "Você já parou para pensar...", pergunta retórica na primeira frase) e número que não está no `dados.json` do script de medição (anos e inteiros até 10 passam; o resto só com `--ignorar` e motivo escrito). Com `--texto`, imprime o texto plano do deck, inclusive as strings do script: leia em voz alta, de ponta a ponta. **Deck que reprova não vale: corrija na origem, remonte e rode de novo; entrega com reprova não sai.**
 1. `montar.py --navegar` (ou `verificar.py <html> --proibidos "a,b" --navegar`) sai sem problema: nenhum travessão (inclusive nas strings do script), nenhum marcador sobrando (`__X__`, `TODO`), nenhum padrão de CPF, e-mail ou telefone, nenhum proibido, nenhum erro de JavaScript ao percorrer todos os slides e fases.
-2. Tire print de cada slide no estado final e **olhe**. Sobreposição, rótulo que quebra, barra que não cresce e dica que não abre só aparecem assim.
+2. Tire print de cada slide no estado final com `python ${CLAUDE_SKILL_DIR}/scripts/fotografar_telas.py <html> --saida prints/` (1280x720, aperta → até esgotar as fases de cada slide e sai com 1 se a página lançar erro de JavaScript) e **olhe**. Sobreposição, rótulo que quebra, barra que não cresce e dica que não abre só aparecem assim.
 3. Percorra o checklist de arte ([ajustes-de-arte.md](ajustes-de-arte.md)) com os prints em sequência, incluindo o **teste do vizinho**: trocando o nome do cliente, o deck serviria a outro negócio de outro ramo? Se serve, a forma não saiu do mecanismo e o roteiro volta.
 4. Meça de novo (`medir.py`), remonte todas as variantes e confira que o número na tela é o de hoje ou que a data da medição aparece.
 
@@ -48,5 +49,7 @@ Teto: **3 rodadas** de corrigir e remontar. Na terceira falha, pare e entregue o
 
 ## Arquivos ao lado
 
+- `scripts/verificar_texto.py` e `scripts/fotografar_telas.py`: o verificador e as fotos; `exemplos/passa` e `exemplos/reprova` são os dois decks de teste do verificador.
+- `tema-papeis.json`: papéis de cor (fundo, texto, destaque, frio, quente, suave, neutro, ok, alerta) como variáveis CSS; o template usa o papel, não o hexadecimal.
 - [modelos.md](modelos.md): ficha do ROTEIRO, REUNIAO e PASSAGEM em branco, e o README da pasta do deck.
 - [ajustes-de-arte.md](ajustes-de-arte.md): correções que quem encomenda pede de novo a cada deck. Leia antes de mostrar o deck.

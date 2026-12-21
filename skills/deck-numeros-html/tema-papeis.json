@@ -1,0 +1,15 @@
+{
+  "_leia": "Liga papel a cor. O template usa var(--papel-...) e nunca um hexadecimal; trocar de tema é trocar este arquivo. Deck que já existe segue como está e adota o arquivo na próxima remontagem.",
+  "papeis": {
+    "fundo": "#0f172a",
+    "texto": "#e2e8f0",
+    "destaque": "#f59e0b",
+    "frio": "#38bdf8",
+    "quente": "#fb7185",
+    "suave": "#334155",
+    "neutro": "#94a3b8",
+    "ok": "#4ade80",
+    "alerta": "#f87171"
+  },
+  "css": ":root{--papel-fundo:#0f172a;--papel-texto:#e2e8f0;--papel-destaque:#f59e0b;--papel-frio:#38bdf8;--papel-quente:#fb7185;--papel-suave:#334155;--papel-neutro:#94a3b8;--papel-ok:#4ade80;--papel-alerta:#f87171}"
+}
