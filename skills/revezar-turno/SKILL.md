@@ -1,13 +1,13 @@
 ---
 name: revezar-turno
-description: Encerra um turno de agente longo com nota de passagem e prepara o turno seguinte em agente novo. Use quando uma frente chega perto de 80 chamadas, quando o contexto de um subagente pesa, ao escrever o prompt de um turno 2, ou ao receber uma nota de passagem para continuar o trabalho.
+description: Encerra um turno de agente longo com nota de passagem e prepara o turno seguinte em agente novo. Use quando uma frente chega perto de 80 chamadas ou de 150 mil tokens de contexto, o que vier primeiro, quando o contexto de um subagente pesa, ao escrever o prompt de um turno 2, ou ao receber uma nota de passagem para continuar o trabalho.
 ---
 
 # Revezar turno
 
 Num agente longo quase todo o gasto é o contexto relido a cada chamada, e ele cresce com o quadrado do número de chamadas. A frente continua uma só, com o mesmo escopo e o mesmo item do plano; o que muda é o agente.
 
-## Quem está encerrando (perto de 80 chamadas)
+## Quem está encerrando (perto de 80 chamadas ou de 150 mil tokens de contexto, o que vier primeiro)
 
 Pare e escreva a nota de passagem, curta:
 
