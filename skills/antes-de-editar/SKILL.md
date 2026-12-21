@@ -1,6 +1,6 @@
 ---
 name: antes-de-editar
-description: Confere o ponto de partida antes de implementar, editar código que vai para produção, deployar ou commitar num repositório. Use ao começar qualquer alteração em repo, ao chegar numa máquina, ao ver pendência no git status que a sessão não fez, ou quando houver outro agente no mesmo clone. Cobre fetch, upstream, branch atrás do remoto, trabalho alheio e convivência.
+description: Confere o ponto de partida antes de implementar, editar código que vai para produção, deployar ou commitar num repositório. Use ao começar qualquer alteração em repo, ao chegar numa máquina, ao ver pendência no git status que a sessão não fez, ou quando houver outro agente no mesmo clone. Cobre fetch, upstream, branch atrás do remoto, trabalho alheio e convivência, e o inventário de referenciadores antes de mover ou renomear arquivos.
 ---
 
 # Antes de editar
@@ -40,6 +40,17 @@ Ao sair, apague a sua linha de presença, libere o que ocupou e deixe dito o que
 ## 3. Mudança que a outra máquina precisa repetir
 
 Pasta movida, config fora do repo, repo a clonar, dependência de ambiente, dado que não vai por git: deixe recado num registro versionado antes de encerrar, com o que fazer do outro lado e uma verificação de disco.
+
+## 4. Antes de mover ou renomear arquivos
+
+Mover um arquivo parece mecânico, mas quem aponta para ele quebra em silêncio. Por isso, antes de tocar em qualquer um:
+
+1. Levante quem aponta para cada arquivo: import, link, caminho em script, config, tarefa agendada e hook. Consumidor fora da árvore só o dono conhece, então pergunte.
+2. Escreva o mapa de migração (de onde, para onde, quem muda junto) e espere a aprovação antes de mover.
+3. Copie, e não mova. Confira a contagem de arquivos e o hash de cada um no destino.
+4. Atualize os referenciadores e só então remova a origem. Referenciador vivo segura a remoção.
+
+No Windows e no macOS, nomes que diferem só na caixa colidem (`CONTEXT.md` sobrescreve `context.md`): confira antes de copiar.
 
 ## Commit e publicação
 
