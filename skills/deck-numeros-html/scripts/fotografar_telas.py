@@ -7,9 +7,13 @@ animações por CSS e aperta → até o deck parar: o laço só encerra depois d
 assinatura do slide, nem o hash do screenshot, nem o do DOM mudaram. Fase que troca só a classe ou cresce uma barra conta como
 mudança. Antes de cada foto, espera o DOM e o screenshot ficarem quietos (`--quieto`, com teto em `--espera`), para
 pegar o estado final de um contador em JavaScript e não um quadro do meio. Há um teto de setas (`--setas`) contra
-laço infinito; chegar nele, ou no teto de telas, reprova.
+laço infinito; chegar nele, ou no teto de telas, reprova. Animação que não para (relógio, laço de requestAnimationFrame)
+esgota o `--espera` em toda tela: depois de `--esgotadas` estados seguidos assim (3), o script encerra e reprova com
+"animação que não para", em vez de gastar o `--espera` em cada uma das 300 setas.
 
 Saem erro de JavaScript não tratado, `console.error` e requisição que falha (arquivo ou rede), todos com código 1.
+`--ignorar-url <regex>` (repetível) libera o ruído de terceiro: a requisição que falha com aquela URL e o
+`console.error` que o navegador registra por causa dela deixam de reprovar.
 Cada slide gera `tela-NN.png`, a foto da última fase; `--texto` grava também `tela-NN.txt` com o texto visível.
 
 Uso:
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import sys
 import time
 from pathlib import Path
@@ -51,6 +56,10 @@ def main() -> int:
     ap.add_argument("--setas", type=int, default=300, help="teto de setas apertadas, contra laço infinito")
     ap.add_argument("--quieto", type=int, default=400, help="ms sem mudança no DOM para considerar a tela pronta")
     ap.add_argument("--espera", type=int, default=4000, help="teto, em ms, da espera por tela quieta")
+    ap.add_argument("--esgotadas", type=int, default=3,
+                    help="estados seguidos que esgotam --espera sem ficar quietos antes de reprovar por animação sem fim")
+    ap.add_argument("--ignorar-url", action="append", default=[], metavar="REGEX",
+                    help="não reprova a requisição que falha com essa URL, nem o console.error ligado a ela (repetível)")
     ap.add_argument("--texto", action="store_true", help="grava tela-NN.txt com o texto visível de cada tela")
     ap.add_argument("--ativo", default=".slide.on, section.on, section.ativo, [data-ativo]")
     a = ap.parse_args()
@@ -65,14 +74,34 @@ def main() -> int:
     url = Path(a.html).resolve().as_uri() + "?static=1&final=1"
     casou = {"ativo": False}
     motivo_fim = None
+    ignorar = [re.compile(x) for x in a.ignorar_url]
 
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": a.largura, "height": a.altura}, reduced_motion="reduce")
+
+        def liberada(*textos: str) -> bool:
+            return any(rx.search(t or "") for rx in ignorar for t in textos)
+
+        def ao_console(m):
+            if m.type != "error":
+                return
+            url = (m.location or {}).get("url", "")  # o erro de rede do navegador aponta para a URL que falhou
+            if not liberada(url, m.text):
+                erros.append(f"console.error: {m.text}")
+
+        def ao_falhar(r):
+            if not liberada(r.url):
+                erros.append(f"requisição falhou: {r.url} ({r.failure})")
+
+        def ao_responder(r):
+            if r.status >= 400 and not liberada(r.url):
+                erros.append(f"requisição {r.status}: {r.url}")
+
         pg.on("pageerror", lambda e: erros.append(f"erro de JavaScript: {e}"))
-        pg.on("console", lambda m: erros.append(f"console.error: {m.text}") if m.type == "error" else None)
-        pg.on("requestfailed", lambda r: erros.append(f"requisição falhou: {r.url} ({r.failure})"))
-        pg.on("response", lambda r: erros.append(f"requisição {r.status}: {r.url}") if r.status >= 400 else None)
+        pg.on("console", ao_console)
+        pg.on("requestfailed", ao_falhar)
+        pg.on("response", ao_responder)
         pg.goto(url)
         pg.add_style_tag(content=CSS_FINAL)
 
@@ -82,8 +111,10 @@ def main() -> int:
             return sig
 
         def estado():
-            """Espera o DOM e o screenshot ficarem quietos (ou o teto) e devolve (assinatura, chave, png, texto)."""
+            """Espera o DOM e o screenshot ficarem quietos (ou o teto) e devolve
+            (assinatura, chave, png, texto, esgotou), em que esgotou diz que o teto acabou sem a tela quietar."""
             inicio = desde = time.monotonic()
+            esgotou = True
             ultimo = pg.evaluate(JS_DOM)
             while time.monotonic() - inicio < a.espera / 1000:
                 pg.wait_for_timeout(50)
@@ -95,17 +126,19 @@ def main() -> int:
                     pg.wait_for_timeout(100)
                     png2 = pg.screenshot()
                     if png == png2 and pg.evaluate(JS_DOM) == ultimo:
+                        esgotou = False
                         break
                     ultimo, desde = pg.evaluate(JS_DOM), time.monotonic()
             png = pg.screenshot()
             texto = pg.evaluate("() => document.body.innerText")
             chave = hashlib.sha1(png).hexdigest() + ":" + pg.evaluate(JS_DOM)  # imagem e DOM
-            return assinatura(), chave, png, texto
+            return assinatura(), chave, png, texto, esgotou
 
-        sig, h, png, txt = estado()
+        sig, h, png, txt, esgotou = estado()
         primeiro = ultimo_estado = (sig, h)
         telas = {1: (png, txt)}
         n, parados, setas = 1, 0, 0
+        esgotados = 1 if esgotou else 0
         # Cada seta refotografa a mesma tela: a última foto antes de o slide mudar é o estado final dele.
         while True:
             if setas >= a.setas:
@@ -113,7 +146,13 @@ def main() -> int:
                 break
             pg.keyboard.press("ArrowRight")
             setas += 1
-            sig, h, png, txt = estado()
+            sig, h, png, txt, esgotou = estado()
+            esgotados = esgotados + 1 if esgotou else 0
+            if esgotados >= a.esgotadas:
+                motivo_fim = (f"animação que não para: {esgotados} estados seguidos esgotaram --espera "
+                              f"({a.espera} ms) sem a tela ficar quieta")
+                telas[n] = (png, txt)
+                break
             if (sig, h) == ultimo_estado:
                 parados += 1
                 if parados >= 2:

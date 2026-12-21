@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prova o verificador de texto e o fotografador de telas do deck, um caso por achado da revisão (1 a 10).
+"""Prova o verificador de texto e o fotografador de telas do deck, um caso por achado das revisões (1 a 10, e a segunda rodada).
 
 Os decks de teste são gerados em uma pasta temporária; os dois exemplos versionados (`exemplos/passa` e
 `exemplos/reprova`) precisam manter o resultado. O fotografador pede playwright com chromium: sem ele, os casos dele
@@ -12,6 +12,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -149,6 +150,98 @@ passa("8. Pense em 3 coisas no meio do deck passa",
 passa("8. Imaginário não é Imagine (limite de palavra)",
       '<section class="s on"><h1>Imaginário coletivo e pedidos</h1><p>Medimos.</p></section>')
 
+# ---------- segunda rodada, 1: string de script com número inventado (dados sem 777) ----------
+def js(codigo: str) -> str:
+    return slide() + f"<script>{codigo}</script>"
+
+
+SEM777 = {"x": 1}
+for nome, codigo in [
+    ("'777 pedidos'", "const a = '777 pedidos';"),
+    ("'R$ 777'", "const a = 'R$ 777';"),
+    ("template com ${mes}", "const a = `Foram 777 pedidos em ${mes}`;"),
+    ("innerHTML com <b>", "el.innerHTML = '<b>777</b> pedidos novos no mes';"),
+    ("innerHTML com <span>", "el.innerHTML = '<span>Foram 777 pedidos</span>';"),
+    ("#777 não é cor", "const a = 'Pedidos #777 novos ontem';"),
+    ("300ms não descarta a string", "const a = 'Queda de 777 pedidos em 300ms';"),
+    ("rgba na mesma string", "const a = 'Queda de 777 pedidos com rgba(1,2,3,.5)';"),
+]:
+    reprova(f"R2.1 script reprova {nome}", js(codigo), SEM777, contem="777")
+passa("R2.1 '1px solid #333' e cor sozinha seguem sendo estilo",
+      js("a.style.border = '1px solid #333'; b.style.color = '#777'; c.style.color = '#1a2b3c'; "
+         "d.style.transition = 'all 0.3s ease'; e.style.width = '100%'; f.setAttribute('viewBox', '0 0 1280 720');"),
+      SEM777)
+passa("R2.1 o número que tem fonte passa no mesmo molde", js("el.innerHTML = '<b>777</b> pedidos novos no mes';"), {"x": 777})
+
+# ---------- segunda rodada, 2: travessão em string curta de script ----------
+for nome, codigo in [
+    ("placeholder do textContent", f"el.textContent = n ? n : '{TRACO}';"),
+    ("string com número curta", f"const a = 'Meta {TRACO} 3';"),
+    ("travessão sozinho", f"const a = '{TRACO}';"),
+    ("escape sozinho", "const a = '\\u2014';"),
+    ("escape no meio", "const a = 'Receita \\u2014 hoje';"),
+    ("entidade em innerHTML", "el.innerHTML = 'Receita &mdash; hoje';"),
+    ("meia-risca entre espaços", f"const a = 'Receita {MEIA} hoje';"),
+]:
+    reprova(f"R2.2 travessão em script: {nome}", js(codigo), contem="travessão")
+reprova("R2.2 travessão em content de CSS",
+        "<style>.a::after{content:'\\2014'}</style>" + slide(), contem="travessão")
+passa("R2.2 comentário de script não é texto do cliente", js(f"// aposto {TRACO} interno\nconst a = 1;"))
+
+# ---------- segunda rodada, 3: telefone não mascara faixa ----------
+reprova("R2.3 1500-2000 clientes é faixa", slide("<p>Entre 1500-2000 clientes.</p>"), SEM777, contem="1500")
+reprova("R2.3 de 5000-6000 pedidos é faixa", slide("<p>Foram de 5000-6000 pedidos.</p>"), SEM777, contem="5000")
+passa("R2.3 telefone com DDD, prefixo 9, +55 ou contexto segue isento",
+      slide("<p>Ligue (11) 91234-5678, 91234-5678, +55 11 91234-5678, 11 3456-7890 ou tel: 3456-7890.</p>"))
+
+# ---------- segunda rodada, 4: data só quando é data ----------
+for texto in ("12/10 pedidos", "20/10 clientes", "17/03 pedidos", "12:30 pedidos", "30/1500 pedidos", "10.5-12 pedidos"):
+    reprova(f"R2.4 razão ou faixa não é data: {texto}", slide(f"<p>Foram {texto} no mês.</p>"), SEM777, contem="sem fonte")
+passa("R2.4 data e hora válidas com fim de frase ou conector passam",
+      slide("<p>Medido em 17/03, às 14:30 de ontem, de 12/10 a 20/10 e em 01/2026.</p>"))
+passa("R2.4 data completa não depende do que vem depois", slide("<p>Em 12/10/2026 pedidos subiram.</p>"))
+reprova("R2.4 data inválida não é data", slide("<p>Medido em 45/13 e 99/2026.</p>"), SEM777, contem="45")
+
+# ---------- segunda rodada, 5: tolerância ----------
+reprova("R2.5 fração na tela só de fonte inteira de 0 a 100", slide("<p>A razão é 0,38.</p>"), {"x": 38.4}, contem="0,38")
+passa("R2.5 percentual na tela vem da fração da fonte", slide("<p>São 38% dos pedidos.</p>"), {"x": 0.384})
+reprova("R2.5 número dentro de string do JSON não é fonte", slide("<p>Foram 31 pedidos.</p>"),
+        {"medido_em": "2026-03-31", "obs": "de 12 a 45"}, contem="31")
+reprova("R2.5 número dentro de texto do JSON não é fonte", slide("<p>Foram 45 pedidos.</p>"),
+        {"obs": "de 12 a 45"}, contem="45")
+passa("R2.5 string que é só número é fonte", slide("<p>Foram 1.240 pedidos.</p>"), {"x": "1.240"})
+reprova("R2.5 1 mil não aceita 500 a 1499 sem marca", slide("<p>Foram 1 mil pedidos.</p>"), {"x": 1240}, contem="1 mil")
+reprova("R2.5 1 mil não aceita 1499", slide("<p>Foram 1 mil pedidos.</p>"), {"x": 1499}, contem="1 mil")
+passa("R2.5 cerca de 1 mil marca o arredondamento", slide("<p>Foram cerca de 1 mil pedidos.</p>"), {"x": 1240})
+passa("R2.5 2 milhões exatos não precisam de marca", slide("<p>Foram 2 milhões de pedidos.</p>"), {"x": 2000000})
+reprova("R2.5 1,3 mil não vem de 1.240", slide("<p>Foram 1,3 mil pedidos.</p>"), {"x": 1240}, contem="1,3 mil")
+
+# ---------- segunda rodada, 6: atributos e textos fora da leitura ----------
+reprova("R2.6 placeholder", slide('<input placeholder="Buscar 777 pedidos">'), SEM777, contem="777")
+reprova("R2.6 data-* com texto", slide('<div data-nota="Foram 777 pedidos novos"></div>'), SEM777, contem="777")
+r = verifica('<!doctype html><html><head><meta name="description" content="Foram 777 pedidos novos"></head>'
+             "<body><p>Dois pedidos.</p></body></html>", SEM777, completo=True)
+confere("R2.6 meta content", r.returncode == 1 and "777" in r.stderr, r.stderr)
+r = verifica('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+             "</head><body><p>Dois pedidos.</p></body></html>", SEM777, completo=True)
+confere("R2.6 meta viewport não é texto", r.returncode == 0, r.stderr)
+reprova("R2.6 content de CSS com texto", "<style>.a::after{content:'Foram 777 pedidos'}</style>" + slide(), SEM777,
+        contem="777")
+reprova("R2.6 noscript", slide("<noscript><p>Foram 777 pedidos novos.</p></noscript>"), SEM777, contem="777")
+
+# ---------- segunda rodada: as duas decisões ----------
+for forma in ("Imaginemos", "Imaginamos"):
+    reprova(f"R2.d {forma} é abertura encenada",
+            f'<section class="s on"><h1>{forma} uma fila parada</h1><p>Medimos.</p></section>', contem="abertura encenada")
+passa("R2.d Imaginemos fora da abertura passa",
+      slide("<p>Medimos.</p>") + '<section class="s"><h2>Depois</h2><p>Imaginemos o caso inverso.</p></section>')
+reprova("R2.d 8% pede fonte", slide("<p>Subiu 8% no mês.</p>"), SEM777, contem="8%")
+reprova("R2.d R$ 5 pede fonte", slide("<p>Custa R$ 5 por pedido.</p>"), SEM777, contem="5")
+reprova("R2.d 5 reais pede fonte", slide("<p>Custa 5 reais por pedido.</p>"), SEM777, contem="5")
+reprova("R2.d 3 mil pede fonte", slide("<p>Foram 3 mil pedidos.</p>"), SEM777, contem="3 mil")
+passa("R2.d 3 fases não pede fonte", slide("<p>O processo tem 3 fases.</p>"), SEM777)
+passa("R2.d 8% com fonte passa", slide("<p>Subiu 8% no mês.</p>"), {"x": 8})
+
 # ---------- achado 10: uma fonte só das cores ----------
 sys.path.insert(0, str(AQUI))
 import tema_css  # noqa: E402
@@ -233,6 +326,32 @@ else:
     arq = deck_foto("imagem", '<section class="s on"><h1>Imagem</h1><img src="nao-existe.png"></section>', "")
     r, _ = fotografa(arq)
     confere("9. requisição que falha reprova", r.returncode == 1 and "nao-existe.png" in r.stderr, r.stderr)
+
+    # segunda rodada, 7: animação sem fim encerra cedo e reprova
+    arq = deck_foto("sem-fim", '<section class="s on"><h1>Relogio</h1><p id="c">0</p></section>',
+                    "setInterval(() => { document.getElementById('c').textContent = performance.now(); }, 15);")
+    t0 = time.monotonic()
+    r, _ = fotografa(arq, "--espera", "600", "--quieto", "200")
+    gasto = time.monotonic() - t0
+    confere("R2.7 animação sem fim reprova com a causa", r.returncode == 1 and "animação que não para" in r.stderr,
+            r.stdout + r.stderr)
+    confere("R2.7 e encerra em poucas setas, sem gastar o teto de 300", "(2 setas)" in r.stdout and gasto < 60,
+            f"{gasto:.0f}s {r.stdout}")
+    r, _ = fotografa(arq, "--espera", "600", "--quieto", "200", "--esgotadas", "5")
+    confere("R2.7 --esgotadas muda o limite", r.returncode == 1 and "(4 setas)" in r.stdout, r.stdout + r.stderr)
+
+    # segunda rodada, 8: ruído de terceiro com --ignorar-url
+    corpo = '<section class="s on"><h1>Terceiro</h1><img src="https://127.0.0.1:9/pixel-de-terceiro.gif"></section>'
+    arq = deck_foto("terceiro", corpo, "")
+    r, _ = fotografa(arq)
+    confere("R2.8 sem --ignorar-url o ruído de terceiro reprova", r.returncode == 1 and "pixel-de-terceiro" in r.stderr,
+            r.stderr)
+    r, _ = fotografa(arq, "--ignorar-url", r"127\.0\.0\.1:9")
+    confere("R2.8 --ignorar-url libera a requisição e o console.error dela", r.returncode == 0, r.stderr)
+    arq = deck_foto("terceiro-outro", corpo + '<img src="nao-existe.png">', "")
+    r, _ = fotografa(arq, "--ignorar-url", r"127\.0\.0\.1:9")
+    confere("R2.8 o que não casa com --ignorar-url continua reprovando",
+            r.returncode == 1 and "nao-existe.png" in r.stderr and "pixel-de-terceiro" not in r.stderr, r.stderr)
 
     arq = deck_foto("outro-seletor", '<section class="s on"><h1>Um</h1></section>', "")
     r, _ = fotografa(arq, "--ativo", ".nao-existe")

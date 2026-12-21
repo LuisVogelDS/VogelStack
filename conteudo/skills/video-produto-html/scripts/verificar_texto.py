@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """Verificador de texto de deck HTML (ou de palco de vídeo) com falha dura.
 
-Lê o HTML pronto, inclusive o texto de <svg> (text e tspan) e as strings do script (de onde sai o texto das fases),
-e reprova:
+Lê o HTML pronto, inclusive o texto de <svg> (text e tspan), as strings do script (de onde sai o texto das fases, com a
+marcação <tag> tirada e a lacuna ${...} aberta), atributos de texto (title, aria-label, alt, placeholder, value, data-*,
+<meta content>), o `content:` de CSS com letras e o <noscript>, e reprova:
   1. travessão: o traço longo em qualquer posição, a meia-risca entre espaços e o " -- ". A meia-risca colada de
-     intervalo (5–7, 2024–2026) passa, como em scripts/check-texto.py. Escape de JavaScript ("\\u2014") é decodificado;
+     intervalo (5–7, 2024–2026) passa, como em scripts/check-texto.py. Escape de JavaScript ("\\u2014"), entidade
+     (&mdash;) e escape de CSS ("\\2014") são decodificados, e toda string do script é vista, mesmo a de uma palavra só;
   2. abertura encenada na primeira frase de cada h1, h2 e p do primeiro slide ("Imagine...", "Pense em...",
      "Você já parou para pensar...") e pergunta retórica como primeira frase do deck;
   3. número sem fonte de script: todo número do texto precisa existir no `dados.json` da medição, comparado pelo valor
      com leitura pt-BR (1.240 é mil duzentos e quarenta; 12,5 é doze e meio; "1,2 mil" é 1.200 arredondado) e com a
-     equivalência entre percentual e fração dos dois lados (38% e 0,38).
+     equivalência entre percentual e fração (38% e 0,38; a fração em percentual só vale para fonte inteira de 0 a 100).
+     Só entra como fonte o valor numérico do JSON ou a string que seja só número, e "1 mil" (sem casa decimal)
+     só aceita fonte que não seja exata se o texto marcar o arredondamento ("cerca de 1 mil").
 
-Não pedem fonte: anos 19xx/20xx, inteiros de 0 a 10 (contagens de estrutura), data (31/03/2026, 2026-03-31, 01/2026),
-hora (14:30, 14h30), telefone (0800 123 4567, (11) 91234-5678) e versão (2.0.1, v2.0). Número por extenso
-(trinta pedidos) não é lido: sai um AVISO no erro padrão, sem reprovar. Use --ignorar para o resto, declarando o motivo.
+Na dúvida o verificador verifica: falso positivo se resolve com --ignorar, falso negativo vai ao cliente.
+Não pedem fonte: anos 19xx/20xx e inteiros de 0 a 10 sem unidade (8% e R$ 5 pedem), data válida (31/03/2026,
+2026-03-31, 01/2026; dia/mês ou mês/ano só quando não vem palavra de contagem depois, como em "12/10 pedidos"),
+hora (14:30, 14h30), telefone (0800 123 4567, (11) 91234-5678, 91234-5678, ou com "tel:" antes; 1500-2000 é faixa e
+pede fonte) e versão (2.0.1, v2.0). Número por extenso (trinta pedidos) não é lido: sai um AVISO no erro padrão, sem
+reprovar. Use --ignorar para o resto, declarando o motivo.
 
 Uso:
     python verificar_texto.py deck.html --dados dados.json
@@ -27,6 +34,7 @@ Sem dependências além da biblioteca padrão.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -38,7 +46,7 @@ from pathlib import Path
 TRAVESSAO = re.compile("%s|(?:^|\\s)%s(?:\\s|$)| -- " % (chr(0x2014), chr(0x2013)))
 
 ENCENADA = re.compile(
-    r"^\W*(?:imagine|imaginem|pense\s+(?:em|num|numa)|j[áa]\s+(?:parou|pensou)"
+    r"^\W*(?:imagine|imaginem|imagin(?:emos|amos)\b|pense\s+(?:em|num|numa)|j[áa]\s+(?:parou|pensou)"
     r"|voc[êe]\s+j[áa]\s+(?:parou|pensou|se\s+perguntou)"
     r"|e\s+se\s+(?:eu|n[óo]s)\s+(?:dissesse|dissessemos)|era\s+uma\s+vez)\b",
     re.I,
@@ -50,19 +58,31 @@ NUMERO = re.compile(
     re.I,
 )
 
-# Pedaços que parecem número e não são medida: data, hora, telefone, versão.
+# Pedaços que parecem número e não são medida: data, hora, telefone, versão. Data e hora curtas (12/10, 14:30) são razão
+# quando vem palavra de contagem depois ("12/10 pedidos"); só valem com fim de frase, pontuação ou conector.
+_MES = r"(?:0?[1-9]|1[0-2])"
+_DIA = r"(?:0?[1-9]|[12]\d|3[01])"
+_ANO = r"(?:19|20)\d{2}"
+_HORA = r"(?:[01]?\d|2[0-3])"
+_FIM = r"(?=\s*$|\s*[,;:!?)\]\"'»]|\.(?:\s|$)|\s+(?:%s)\b)"
+FIM_DATA = _FIM % "e|ou|a|à|às|as|até|ate|para|foi|é|era|já|ja|quando|como|se"
+FIM_HORA = _FIM % "e|ou|a|à|às|as|até|ate|para|de|do|da|em|no|na|ao|foi|é|era|já|ja|quando|como|se"
 ISENTO = re.compile(
     "|".join(
         [
-            r"\b\d{4}-\d{2}-\d{2}\b",
-            r"\b\d{4}/\d{1,2}/\d{1,2}\b",
-            r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b",
-            r"\b\d{1,2}/\d{4}\b",
-            r"\b(?:[0-2]?\d|3[01])/(?:0?[1-9]|1[0-2])\b",
-            r"\b\d{1,2}:\d{2}(?::\d{2})?\b",
-            r"\b\d{1,2}h\d{2}\b",
+            rf"\b{_ANO}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b",
+            rf"\b{_ANO}/{_MES}/{_DIA}\b",
+            rf"\b{_DIA}(?P<sep>[/.-]){_MES}(?P=sep)(?:{_ANO}|\d{{2}})\b",
+            rf"\b{_MES}/{_ANO}\b" + FIM_DATA,
+            rf"\b{_DIA}/{_MES}\b" + FIM_DATA,
+            rf"\b{_HORA}:[0-5]\d:[0-5]\d\b",
+            rf"\b{_HORA}:[0-5]\d\b" + FIM_HORA,
+            rf"\b{_HORA}h[0-5]\d\b",
             r"(?:\+55\s?)?\(\d{2}\)\s?9?\d{4}[-\s]?\d{4}\b",
-            r"(?:\+55\s?)?(?:\b\d{2}\s)?\b9?\d{4}-\d{4}\b",
+            r"\+55\s?\d{2}\s?9?\d{4}[-\s]?\d{4}\b",
+            r"\b\d{2}\s9?\d{4}-\d{4}\b",  # DDD e número; 1500-2000 sozinho é faixa
+            r"\b9\d{4}-\d{4}\b",  # celular com o prefixo 9
+            r"(?i:\b(?:tel|telefone|fone|cel|celular|whats(?:app)?|zap|contato|ligue|ligar)\b[\s.:]*)\d{4}-\d{4}\b",
             r"\b0[3589]00[\s.-]?\d{3}[\s.-]?\d{4}\b",
             r"\bv\d+(?:\.\d+)+\b",
             r"\b\d+(?:\.\d+){2,}\b",
@@ -80,17 +100,29 @@ EXTENSO = re.compile(
     re.I,
 )
 
-# String de script que é estilo, e não texto: função de cor ou de transformação, cor hexadecimal, unidade colada, easing.
-CSS = re.compile(
-    r"\b(?:rgba?|hsla?|var|calc|url|translate[XYZ3d]*|scale[XYZ]?|rotate[XYZ]?|skew[XY]?|blur|drop-shadow"
-    r"|(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier|steps)\s*\("
-    r"|#[0-9a-fA-F]{3,8}\b"
-    r"|(?<![\w.])\d*\.?\d+(?:px|r?em|vh|vw|vmin|vmax|ms|deg|fr|pt|ch)\b"
-    r"|\bease(?:-in)?(?:-out)?\b",
-    re.I,
+# Estilo dentro de string de script. Só o trecho que casa sai; o resto da string segue sendo lido.
+_FUNCOES_CSS = (
+    r"rgba?|hsla?|var|calc|url|translate[XYZ3d]*|scale[XYZ]?|rotate[XYZ]?|skew[XY]?|blur|drop-shadow"
+    r"|(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier|steps"
 )
+CSS_FUNCAO = re.compile(
+    r"\b(?:" + _FUNCOES_CSS + r")\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)", re.I
+)
+CSS_UNIDADE = re.compile(r"(?<![\w.])\d*\.?\d+(?:px|r?em|vh|vw|vmin|vmax|ms|s|deg|fr|pt|ch)\b", re.I)
+CSS_EASE = re.compile(r"\bease(?:-in)?(?:-out)?\b", re.I)
+CSS_HEX_LETRA = re.compile(r"#(?=[0-9a-f]*[a-f])[0-9a-f]{3,8}\b", re.I)  # #fff, #1a2b3c
+CSS_HEX_NUM = re.compile(r"#[0-9]{3,8}\b")  # #777 também é "número 777": só sai se o resto da string for estilo
+VOCAB_CSS = {"solid", "dashed", "dotted", "double", "none", "auto", "inherit", "initial", "transparent", "inset",
+             "outset", "ridge", "groove", "currentcolor"}
+LACUNA = re.compile(r"\$?\{[^{}]*\}")  # ${mes} e {mes}: o valor entra em tempo de execução
+MARCACAO = re.compile(r"</?[A-Za-z][^<>]*>|<!--.*?-->", re.S)
+MOEDA = re.compile(r"R\$|US\$|[$€£]")
+PALAVRA = re.compile(r"[A-Za-zÀ-ÿ]{2,}")
 
-PULAR = {"script", "style", "noscript", "template"}  # dentro de <svg>, só style, script e title ficam de fora
+PULAR = {"script", "style"}  # dentro de <svg>, só style, script e title ficam de fora; noscript e template são lidos
+ATRIBUTO_TEXTO = {"title", "aria-label", "aria-description", "alt", "placeholder", "value", "label", "data-tip"}
+CONTENT_CSS = re.compile(r"""content\s*:\s*(["'])((?:\\.|(?!\1).)*)\1""", re.I | re.S)
+_ESC_CSS = re.compile(r"\\(?:([0-9a-fA-F]{1,6})\s?|(.))", re.S)
 VAZIAS = {"br", "hr", "img", "meta", "link", "input", "source", "wbr", "col", "area", "base", "embed", "param", "track"}
 BLOCOS = ("h1", "h2", "p")
 
@@ -119,22 +151,68 @@ def desescapar_js(s: str) -> str:
     return out
 
 
-def eh_texto_de_script(s: str) -> bool:
-    if not re.search(r"[A-Za-zÀ-ÿ]{2,}\s+[A-Za-zÀ-ÿ]{2,}", s):
-        return False
-    if re.search(r"[{};=<>]|\.\w+\(", s):
-        return False
-    return not CSS.search(s)
+def decodificar_css(s: str) -> str:
+    """Decodifica os escapes de string de CSS (\\2014, \\22)."""
+    return _ESC_CSS.sub(lambda m: chr(int(m.group(1), 16)) if m.group(1) else m.group(2), s)
+
+
+def limpar_texto_de_script(s: str) -> str | None:
+    """O texto que o cliente leria numa string de script, ou None quando a string não é texto.
+
+    Tira a lacuna (${mes}), a marcação (<b>) e, só no trecho que casa, o estilo (rgba(...), 300ms, ease, #fff).
+    Conta como texto a string com duas palavras, a com número e uma palavra (ou moeda) e o percentual sozinho (777%).
+    """
+    t = MARCACAO.sub(" ", LACUNA.sub(" ", s))
+    antes = None
+    while antes != t:  # função dentro de função, de fora para dentro
+        antes = t
+        t = CSS_FUNCAO.sub(" ", t)
+    t = CSS_EASE.sub(" ", CSS_UNIDADE.sub(" ", t))
+    t = CSS_HEX_LETRA.sub(" ", t)
+    if all(p.lower() in VOCAB_CSS for p in PALAVRA.findall(t)):
+        t = CSS_HEX_NUM.sub(" ", t)
+    t = " ".join(t.split())
+    if re.fullmatch(r"\d[\d.,]*\s*%", t):
+        return None if t.rstrip("% ") in ("0", "100") else t  # 0% e 100% são largura de CSS
+    if len(t.split()) < 2:
+        return None
+    palavras = PALAVRA.findall(t)
+    if len(palavras) >= 2 or (re.search(r"\d", t) and (palavras or MOEDA.search(t))):
+        return t
+    return None
+
+
+def strings_de_script(src: str):
+    """Cada literal de string do script como (posição, texto bruto), sem olhar comentário."""
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == "/" and src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif c == "/" and src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        elif c in "\"'`":
+            j = i + 1
+            while j < n and src[j] != c and (c == "`" or src[j] != "\n"):
+                j += 2 if src[j] == "\\" else 1
+            yield i, src[i + 1 : min(j, n)]
+            i = j + 1
+        else:
+            i += 1
 
 
 class Coleta(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.itens: list[tuple[int, str]] = []  # (linha, texto)
+        self.itens: list[tuple[int, str, bool]] = []  # (linha, texto, veio de script ou CSS)
+        self.brutos: list[tuple[int, str]] = []  # (linha, string decodificada) de script e CSS, só para o travessão
         self.blocos: list[tuple[int, int, str, str]] = []  # (slide, linha, tag, texto) de h1, h2 e p
         self.slide = 0
         self._pilha: list[str] = []
         self._bloco: list | None = None  # [tag, linha, slide, [pedaços]]
+        self._codigo: list | None = None  # [tag, linha, [pedaços]] de script ou style em leitura
 
     def _fecha_bloco(self):
         if self._bloco:
@@ -144,8 +222,36 @@ class Coleta(HTMLParser):
                 self.blocos.append((sl, ln, tag, t))
         self._bloco = None
 
+    def _fecha_codigo(self):
+        if not self._codigo:
+            return
+        tag, linha, partes = self._codigo
+        self._codigo = None
+        src = "".join(partes)
+        if tag == "style":
+            self._css(src, linha)
+            return
+        for pos, bruto in strings_de_script(src):
+            s = html.unescape(desescapar_js(bruto)).strip()
+            ln = linha + src.count("\n", 0, pos)
+            self.brutos.append((ln, s))
+            limpo = limpar_texto_de_script(s)
+            if limpo is not None:
+                self.itens.append((ln, limpo, True))
+
+    def _css(self, src: str, linha: int):
+        """O `content:` de CSS: com letras entra no texto; o travessão vale mesmo sem letras."""
+        src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
+        for m in CONTENT_CSS.finditer(src):
+            s = decodificar_css(m.group(2)).strip()
+            ln = linha + src.count("\n", 0, m.start())
+            self.brutos.append((ln, s))
+            if PALAVRA.search(s):
+                self.itens.append((ln, s, True))
+
     def close(self):
         super().close()
+        self._fecha_codigo()
         self._fecha_bloco()
 
     def handle_starttag(self, tag, attrs):
@@ -158,11 +264,17 @@ class Coleta(HTMLParser):
             self._bloco = [tag, self.getpos()[0], self.slide, []]
         if tag not in VAZIAS:
             self._pilha.append(tag)
+        linha = self.getpos()[0]
         for k, v in d.items():
-            if k in ("title", "aria-label", "alt", "data-tip") and v and re.search(r"[A-Za-zÀ-ÿ]{2,}\s+\S", v):
-                self.itens.append((self.getpos()[0], v.strip()))
+            if k == "style" and v:
+                self._css(v, linha)
+            elif v and (k in ATRIBUTO_TEXTO or k.startswith("data-") or (tag == "meta" and k == "content")):
+                if re.search(r"[A-Za-zÀ-ÿ]{2,}\s+\S", v):
+                    self.itens.append((linha, v.strip(), False))
 
     def handle_endtag(self, tag):
+        if self._codigo and self._codigo[0] == tag:
+            self._fecha_codigo()
         if tag in self._pilha:
             while self._pilha and self._pilha.pop() != tag:
                 pass
@@ -171,18 +283,16 @@ class Coleta(HTMLParser):
 
     def handle_data(self, data):
         atual = self._pilha[-1] if self._pilha else ""
-        linha = self.getpos()[0]
-        if atual == "script":
-            for m in re.finditer(r"""(["'`])((?:\\.|(?!\1).)*?)\1""", data, re.S):
-                s = desescapar_js(m.group(2)).strip()
-                if eh_texto_de_script(s):
-                    self.itens.append((linha + data.count("\n", 0, m.start()), s))
+        if atual in ("script", "style"):  # o parser pode entregar o código em pedaços: junta até o fecha-tag
+            if self._codigo is None:
+                self._codigo = [atual, self.getpos()[0], []]
+            self._codigo[2].append(data)
             return
         if "title" in self._pilha or any(t in PULAR for t in self._pilha):
             return
         t = " ".join(data.split())
         if t:
-            self.itens.append((linha, t))
+            self.itens.append((self.getpos()[0], t, False))
             if self._bloco:
                 self._bloco[3].append(t)
 
@@ -226,7 +336,18 @@ def eh_percentual(suf: str) -> bool:
     return s == "%" or s.startswith("por")
 
 
+SO_NUMERO = re.compile(r"\s*\d[\d.,]*\s*")
+# marca de arredondamento antes do número: "cerca de 1 mil", "quase 2 milhões", "~3 mil"
+APROX = re.compile(
+    r"(?:cerca\s+de|quase|perto\s+de|aprox\w*|em\s+torno\s+de|ao\s+redor\s+de|por\s+volta\s+de"
+    r"|pouco\s+(?:mais|menos)\s+de|mais\s+de|menos\s+de|uns|umas|[~≈±])\s*(?:R\$|US\$|[$€£])?\s*$",
+    re.I,
+)
+MOEDA_DEPOIS = re.compile(r"\s*(?:reais|real|d[óo]lares?|euros?|centavos?)\b", re.I)
+
+
 def numeros_do_json(obj, acc: list[Decimal]):
+    """Fontes: valor numérico e string que seja só número. Número dentro de texto (uma data) não é fonte."""
     if isinstance(obj, dict):
         for v in obj.values():
             numeros_do_json(v, acc)
@@ -237,25 +358,31 @@ def numeros_do_json(obj, acc: list[Decimal]):
         return
     elif isinstance(obj, (int, float)):
         acc.append(Decimal(repr(obj)))
-    elif isinstance(obj, str):
-        for m in NUMERO.finditer(obj):
-            r = ler_numero(m.group("n"))
-            if r:
-                acc.append(r[0])
+    elif isinstance(obj, str) and SO_NUMERO.fullmatch(obj):
+        r = ler_numero(obj)
+        if r:
+            acc.append(r[0])
 
 
-def confere(valor: Decimal, casas: int, escala: int, pct: bool, fontes: list[Decimal]) -> bool:
-    """O número mostrado é a fonte arredondada às casas mostradas (na escala mostrada)?"""
+def confere(valor: Decimal, casas: int, escala: int, pct: bool, fontes: list[Decimal], aprox: bool = False) -> bool:
+    """O número mostrado é a fonte arredondada às casas mostradas (na escala mostrada)?
+
+    Percentual aceita a fonte e a fonte em fração vezes 100; a fração na tela (0,38) só vem de fonte inteira de 0 a 100.
+    Escala sem casa ("1 mil") só aceita fonte inexata se o texto marcar o arredondamento ("cerca de 1 mil").
+    Os dois modos de arredondamento só divergem no empate exato, e não alargam a faixa.
+    """
     q = Decimal(1).scaleb(-casas)
     for f in fontes:
         cands = [f]
         if pct:
             cands.append(f * 100)  # fonte em fração (0,38), tela em percentual (38%)
-        elif abs(valor) <= 1 and escala == 1:
-            cands.append(f / 100)  # fonte em percentual (38), tela em fração (0,38)
+        elif abs(valor) <= 1 and escala == 1 and f == f.to_integral_value() and 0 <= f <= 100:
+            cands.append(f / 100)  # fonte em percentual inteiro (38), tela em fração (0,38)
         for c in cands:
             try:
                 base = c / escala
+                if escala > 1 and casas == 0 and not aprox and base != valor:
+                    continue
                 for modo in (ROUND_HALF_UP, ROUND_HALF_EVEN):
                     if base.quantize(q, rounding=modo) == valor:
                         return True
@@ -300,7 +427,7 @@ def main() -> int:
 
     if a.texto or a.so_texto:
         print("== TEXTO PLANO ==")
-        for _, t in itens:
+        for _, t, _c in itens:
             print(t)
         print("== FIM ==")
         if a.so_texto:
@@ -309,7 +436,8 @@ def main() -> int:
     erros: list[str] = []
     avisos: list[str] = []
     nome = arq.name
-    for ln, t in itens:
+    # Travessão: o texto do HTML e, sem passar pelo filtro de "é texto", toda string de script e `content:` de CSS.
+    for ln, t in [(ln, t) for ln, t, de_codigo in itens if not de_codigo] + c.brutos:
         for m in TRAVESSAO.finditer(t):
             erros.append(f"{nome}:{ln}: travessão: {t[max(0, m.start() - 20):m.end() + 20]!r}")
 
@@ -343,18 +471,23 @@ def main() -> int:
         if r:
             fontes.append(r[0])
 
-    for ln, t in itens:
+    for ln, t, _c in itens:
         for m in EXTENSO.finditer(t):
             avisos.append(f"{nome}:{ln}: número por extenso não é verificado: {m.group(0)!r} em {t[:60]!r}")
-        for m in NUMERO.finditer(mascarar(t)):
+        mascarado = mascarar(t)
+        for m in NUMERO.finditer(mascarado):
             bruto, suf = m.group("n"), m.group("suf")
             lido = ler_numero(bruto)
             escala = fator_escala(suf)
-            if lido and confere(lido[0], lido[1], escala, eh_percentual(suf), fontes):
+            antes = mascarado[: m.start()]
+            if lido and confere(lido[0], lido[1], escala, eh_percentual(suf), fontes, bool(APROX.search(antes[-40:]))):
                 continue
-            if re.fullmatch(r"(19|20)\d\d", bruto):
+            # A isenção (ano, inteiro até 10) é só do número sem unidade: 8%, R$ 5 e 3 mil pedem fonte.
+            moeda = re.search(r"(?:R\$|US\$|[$€£])\s*$", antes)
+            sem_unidade = not suf and not moeda and not MOEDA_DEPOIS.match(mascarado, m.end())
+            if sem_unidade and re.fullmatch(r"(19|20)\d\d", bruto):
                 continue
-            if bruto.isdigit() and int(bruto) <= 10 and escala == 1:
+            if sem_unidade and bruto.isdigit() and int(bruto) <= 10:
                 continue
             motivo = "número sem fonte no dados.json" if a.dados else "número sem fonte (falta --dados)"
             erros.append(f"{nome}:{ln}: {motivo}: {m.group(0).strip()} em {t[:60]!r}")
