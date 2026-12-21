@@ -40,6 +40,19 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 4. Critério de pronto: como o orquestrador saberá que terminou bem.
 5. Orçamento: teto de turnos (em geral 2; o segundo fecha sem pedir terceiro), cada teste roda uma vez, poucas imagens, o que cortar primeiro. Vai no prompt do primeiro disparo.
 
+Os itens 4 e 5 e a autorização de ação que sai da máquina vão também num bloco que máquina e gente leem, colado no fim do prompt de disparo:
+
+```
+<contrato>
+pronto: c1 <critério verificável>
+pronto: c2 <...>
+autoriza: <push, tag, publicacao, deploy, mensagem, envio, gasto, credencial, ou nada>
+branch: <opcional>
+</contrato>
+```
+
+Cada `pronto:` é um critério que se confere por saída, arquivo ou print, e não uma intenção. Quem autoriza é o orquestrador, a partir do que o dono pediu: se o pedido não menciona publicar, o campo é `autoriza: nada`, e a frente que precisar de mais volta pedindo. Contudo, em repo de empresa ou de terceiro, com regra própria de commit e push, a autorização do orquestrador não vale, e a ação volta ao dono.
+
 Frente que altera território vizinho trabalha num worktree próprio; frente que só lê não precisa. Passagem de forma em lote (travessão, fim de linha, renomeação) toma por território tudo o que toca: recorte a lista de arquivos ou rode-a sozinha, antes ou depois das frentes de conteúdo. Frente cuja branch parte da branch de integração de outra pessoa fica presa à ordem de fusão dela: declare isso no relato e ensaie a fusão só com git a cada entrega (`git merge-tree --write-tree <alvo> <frente>`, saída 1 quando há conflito), que não pede worktree nem build. Frentes que dividem recurso caro (motor de jogo, build, bateria) não o usam: escrevem código e testes, conferem com checagem barata e entregam. A integração roda numa sessão só, num executor, que chama o corretor apenas para o que falhar.
 
 Frente em repo Unity: se o plugin `vogel-stack-gamedev` estiver instalado, o prompt de disparo começa pelo bloco fixo da skill `vogel-stack-gamedev:brief-repo-unity` (repo e versão, leitura obrigatória, regra da fila, git, formato do relatório); o contrato acima vem depois dele.
@@ -75,7 +88,14 @@ Origem: numa rodada de 29 frentes (noite de 08 para 09/11/2026), "gastar o créd
 
 - Entregue o resultado integrado, não "disparei e aguardo". Não encerre com frente rodando.
 - Frente que diz "pronto" sem evidência (teste, saída, caminho) conta como não verificada.
-- O relato chega ao orquestrador; o que importa ao usuário sai na síntese.
+- O relato chega ao orquestrador; o que importa ao usuário sai na síntese. Todo agente o escreve nestas seções, nesta ordem, e a seção vazia leva "nada":
+  - `## Resolveu`: o que ficou pronto, conforme cada `pronto:` do contrato.
+  - `## Falhou`: o que foi tentado e não funcionou, com a saída.
+  - `## Falta`: cada item marcado `[bloqueia]` (o pedido não fecha sem ele) ou `[não bloqueia]`.
+  - `## Fora da máquina`: toda ação que sai dela (push, publicação, envio, gasto) e se estava coberta pelo `autoriza:`.
+  - `## Pergunta ao dono`: o que só ele decide.
+  - `## Prova`: Print ou Link, `Commit: <hash> (<branch>)` (ou `Commit: nenhum`) e `Bateria: passou|falhou|não rodou`.
+- O que saiu como pedido fecha sem voltar ao dono: a falta que não bloqueia vira item da lista, e não portão. Ao dono só chegam o desvio do pedido (critério que falhou, falta que bloqueia), a pergunta, a ação fora da máquina sem autorização e a decisão de negócio. A mudança visual volta com um print na síntese do orquestrador, para um ok rápido.
 - Entrega que sai da máquina (publicação, deploy, texto a cliente, área sensível): checagem determinística primeiro, depois revisão por frente de contexto limpo (o revisor), que recebe só o pedido e o resultado.
 - Decisão de desenho: algumas frentes com ângulos diferentes, sem ver umas às outras, e síntese. A discordância vai ao usuário.
 - Correção do dono que vale para todo trabalho do tipo vira regra por escrito no mesmo dia, com data, exemplo e porquê.
