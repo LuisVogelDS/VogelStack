@@ -1,16 +1,72 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Deck de exemplo</title>
-<style>.s{display:none}.s.on{display:block}</style></head>
+<style>.s{display:none}.s.on{display:block}svg text{font:14px sans-serif}</style>
+<!-- A fonte embutida: o conteúdo do dados.json, igual ao arquivo. Todo número da tela sai daqui. -->
+<script id="dados" type="application/json">
+{"medido_em": "2026-03-31", "pedidos": 1240, "atraso_separacao_pct": 38, "atraso_expedicao_pct": 12.5, "fracao_atrasada": 0.18}
+</script>
+</head>
 <body>
-<section class="s on" data-slide="1"><h1>Quanto custa o atraso na entrega</h1><p>Medimos 1.240 pedidos entre 01/2026 e 03/2026.</p></section>
-<section class="s" data-slide="2"><h1>Onde o atraso nasce</h1><p>O gargalo está na separação, que responde por 38% dos atrasos.</p><p id="fase"></p></section>
+<section class="s on" data-slide="1">
+  <h1>Quanto custa o atraso na entrega</h1>
+  <p>Medimos <span class="conta" data-fonte="pedidos"></span> pedidos entre <span data-livre="data">01/2026</span>
+     e <span data-livre="data">03/2026</span>, e <span data-fonte="fracao_atrasada" data-formato="pct"></span>%
+     deles chegaram atrasados.</p>
+</section>
+<section class="s" data-slide="2">
+  <h1>Onde o atraso nasce</h1>
+  <p>O gargalo está na separação, que responde por <span data-fonte="atraso_separacao_pct"></span>% dos atrasos.</p>
+  <!-- Gráfico em SVG: o rótulo é texto no DOM, com data-fonte, e a largura da barra sai do mesmo número. -->
+  <svg width="460" height="80" role="img" aria-label="Atraso por etapa">
+    <rect id="barra-sep" x="110" y="8" height="24" width="0" fill="#888"></rect>
+    <text x="0" y="26">Separação</text>
+    <text id="rot-sep" y="26"><tspan data-fonte="atraso_separacao_pct"></tspan>%</text>
+    <rect id="barra-exp" x="110" y="46" height="24" width="0" fill="#bbb"></rect>
+    <text x="0" y="64">Expedição</text>
+    <text id="rot-exp" y="64"><tspan data-fonte="atraso_expedicao_pct" data-casas="1"></tspan>%</text>
+  </svg>
+  <p id="fase"></p>
+</section>
 <script>
-const FASES = ["Na primeira fase, a separação soma 38% dos atrasos.", "Na segunda, a expedição soma 12,5%."];
+const D = JSON.parse(document.getElementById("dados").textContent);
+const FINAL = new URLSearchParams(location.search).has("final");
+const valor = el => {
+  const v = el.dataset.fonte.split(".").reduce((o, k) => o[k], D);
+  return el.dataset.formato === "pct" ? v * 100 : v;
+};
+const fmt = (v, casas) => v.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas});
+function preencher(raiz) {
+  for (const el of raiz.querySelectorAll("[data-fonte]")) {
+    const casas = Number(el.dataset.casas || 0), v = valor(el);
+    if (el.classList.contains("conta") && !FINAL) {  // contador; com ?final=1 nasce no valor final
+      let k = 0;
+      const t = setInterval(() => { k = Math.min(v, k + v / 20); el.textContent = fmt(k, casas); if (k >= v) clearInterval(t); }, 30);
+    } else {
+      el.textContent = fmt(v, casas);
+    }
+  }
+}
+preencher(document);
+const escala = 6;
+for (const [barra, rot, chave] of [["barra-sep", "rot-sep", "atraso_separacao_pct"], ["barra-exp", "rot-exp", "atraso_expedicao_pct"]]) {
+  const w = D[chave] * escala;
+  document.getElementById(barra).setAttribute("width", w);
+  document.getElementById(rot).setAttribute("x", 110 + w + 6);
+}
+const FASES = [
+  `Na primeira fase, a separação soma <span data-fonte="atraso_separacao_pct"></span>% dos atrasos.`,
+  `Na segunda, a expedição soma <span data-fonte="atraso_expedicao_pct" data-casas="1"></span>%.`,
+];
 let i = 0, f = 0;
 const S = [...document.querySelectorAll(".s")];
 document.addEventListener("keydown", e => {
   if (e.key !== "ArrowRight") return;
-  if (i === 1 && f < FASES.length) { document.getElementById("fase").textContent = FASES[f++]; return; }
+  if (i === 1 && f < FASES.length) {
+    const p = document.getElementById("fase");
+    p.innerHTML = FASES[f++];
+    preencher(p);
+    return;
+  }
   if (i < S.length - 1) { S[i].classList.remove("on"); S[++i].classList.add("on"); }
 });
 </script>

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Prova o verificador de texto e o fotografador de telas do deck, um caso por achado das revisões (1 a 10, e a segunda rodada).
+"""Prova a verificação do deck, um caso por achado das revisões (1 a 10, a segunda rodada e a terceira).
 
 Os decks de teste são gerados em uma pasta temporária; os dois exemplos versionados (`exemplos/passa` e
-`exemplos/reprova`) precisam manter o resultado. O fotografador pede playwright com chromium: sem ele, os casos dele
-saem como pulados (e a bateria acusa, para não passar em silêncio por engano).
+`exemplos/reprova`) precisam manter o resultado pelo comando único (verificar_deck.py), e cada deck mínimo de furo da
+terceira revisão (`scripts/furos/`) tem de reprovar pelo motivo dele. Os casos do verificar_texto.py com --dados
+provam a checagem pelo fonte, que só o palco de vídeo usa. O DOM e o fotografador pedem playwright com chromium:
+sem ele, os casos saem como pulados (e a bateria acusa, para não passar em silêncio por engano).
 
 Uso:
     python skills/deck-numeros-html/scripts/test_deck.py      # sai com 1 se algum caso falhar
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,8 @@ SKILL = AQUI.parent
 RAIZ = SKILL.parent.parent
 VERIFICAR = AQUI / "verificar_texto.py"
 FOTOGRAFAR = AQUI / "fotografar_telas.py"
+DECK = AQUI / "verificar_deck.py"
+FUROS = AQUI / "furos"
 COPIA = RAIZ / "conteudo" / "skills" / "video-produto-html" / "scripts" / "verificar_texto.py"
 
 TRACO = chr(0x2014)
@@ -72,14 +77,13 @@ def reprova(nome, corpo, dados=None, *extra, contem=""):
     return r
 
 
-# ---------- exemplos versionados ----------
+# ---------- exemplos versionados, no estático ----------
 ex = SKILL / "exemplos"
-r = roda([VERIFICAR, ex / "passa" / "deck.html", "--dados", ex / "passa" / "dados.json"])
-confere("exemplo passa continua passando", r.returncode == 0, r.stderr)
-r = roda([VERIFICAR, ex / "reprova" / "deck.html", "--dados", ex / "passa" / "dados.json"])
-confere("exemplo reprova continua reprovando", r.returncode == 1 and "REPROVADO" in r.stderr, r.stderr)
-for motivo in ("travessão", "abertura encenada", "pergunta retórica", "número sem fonte"):
-    confere(f"exemplo reprova acusa {motivo}", motivo in r.stderr)
+r = roda([VERIFICAR, ex / "passa" / "deck.html"])
+confere("exemplo passa passa no estático", r.returncode == 0, r.stderr)
+r = roda([VERIFICAR, ex / "reprova" / "deck.html"])
+for motivo in ("travessão", "abertura encenada", "pergunta retórica", "número por extenso"):
+    confere(f"exemplo reprova acusa {motivo} no estático", r.returncode == 1 and motivo in r.stderr, r.stderr)
 
 # ---------- achado 2: texto dentro de svg ----------
 reprova("2. svg text com travessão e número sem fonte",
@@ -89,8 +93,11 @@ r = verifica(f"<svg><text>Perdemos 5.678 pedidos {TRACO} ou 91%</text></svg>", {
 confere("2. svg text com número sem fonte", "5.678" in r.stderr and "91%" in r.stderr, r.stderr)
 r = verifica(f"<svg><text><tspan>Um {TRACO} dois</tspan></text></svg>")
 confere("2. svg tspan com travessão", r.returncode == 1 and "travessão" in r.stderr, r.stderr)
-passa("2. svg style, script e title seguem de fora",
-      "<svg><style>.a{content:'1234 5678'}</style><title>Gráfico 999</title><text>Dois pedidos</text></svg>")
+passa("2. svg style e script seguem de fora do texto",
+      "<svg><style>.a{content:'1234 5678'}</style><text>Dois pedidos</text></svg>", {"x": 1})
+# terceira rodada (a19, a20): o <title> da aba e o do svg entram, e a mudança de semântica é essa
+reprova("R3 title do svg entra na leitura", f"<svg><title>Pedidos {TRACO} janeiro</title></svg>", contem="travessão")
+reprova("R3 title do svg entra na checagem pelo fonte", "<svg><title>Gráfico 999</title></svg>", {"x": 1}, contem="999")
 
 # ---------- achado 3: a cópia do plugin de conteúdo ----------
 confere("3. a cópia do plugin de conteúdo é idêntica ao verificador do deck",
@@ -110,9 +117,9 @@ passa("4. string de CSS no script não é texto",
                 'el.style.transform = "translateX(-50%) scale(1.25)";</script>')
 reprova("4. número real ao lado de data ainda reprova", slide("<p>Em 31/03/2026 foram 4.512 pedidos.</p>"), {"x": 1},
         contem="4.512")
-r = verifica(slide("<p>Foram trinta pedidos e dois mil clientes.</p>"))
-confere("4. número por extenso avisa sem reprovar",
-        r.returncode == 0 and "AVISO" in r.stderr and "trinta" in r.stderr, r.stderr)
+# terceira rodada (d3): o número por extenso passou de aviso a reprova, com --ignorar-extenso para liberar
+reprova("4. número por extenso reprova", slide("<p>Foram trinta pedidos e dois mil clientes.</p>"), contem="trinta")
+passa("4. --ignorar-extenso libera o extenso", slide("<p>Foram trinta pedidos.</p>"), None, "--ignorar-extenso")
 
 # ---------- achado 5: falsos negativos, comparação pelo valor ----------
 d = {"taxa": 12.5, "pedidos": 1240, "fracao": 0.38, "pct": 62}
@@ -356,6 +363,134 @@ else:
     arq = deck_foto("outro-seletor", '<section class="s on"><h1>Um</h1></section>', "")
     r, _ = fotografa(arq, "--ativo", ".nao-existe")
     confere("11. seletor sem elemento avisa", "--ativo" in r.stderr and "aviso" in r.stderr, r.stderr)
+
+# ---------- terceira rodada: o comando único, com o número conferido no DOM ----------
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+
+def deck_unico(html_arq: Path, dados_arq: Path, *extra) -> subprocess.CompletedProcess:
+    return roda([DECK, html_arq, "--dados", dados_arq, "--saida", tmp / ("p-" + html_arq.stem + str(abs(hash(extra)))),
+                 *extra])
+
+
+# O motivo que cada deck mínimo da terceira revisão tem de mostrar, além de sair com 1. Todos reprovam também pela
+# falta do bloco #dados; o motivo abaixo é o do furo em si.
+SEM_FONTE = "número sem fonte"
+FURO = {
+    "g1": "canvas", "g2": "chave value com número", "g3": "série de números", "g4": SEM_FONTE, "g5": "canvas",
+    "g6": "número somado a texto", "g7": SEM_FONTE, "g8": SEM_FONTE, "g9": SEM_FONTE, "g10": SEM_FONTE,
+    "g11": SEM_FONTE, "g12": SEM_FONTE, "g13": "R$ 777", "g14": SEM_FONTE, "g15": "777%", "g16": "número somado a texto",
+    "g17": "77.7%",
+    "a1": "8%", "a2": "5 mil", "a3": "2017", "a4": "28", "a5": "data-target", "a6": "data-tip", "a7": "aria-label",
+    "a8": "1.847", "a9": "R$777", "a10": "número sozinho numa lacuna", "a11": SEM_FONTE, "a12": "913",
+    "a13": "Foram 777 pedidos", "a14": "contador de CSS", "a15": "[--v]", "a16": "travessão", "a17": "travessão",
+    "a18": "t is not defined", "a19": "travessão", "a20": "travessão", "a21": "913", "a22": "número somado a texto",
+    "c1": "travessão", "c2": "travessão", "c3": "travessão", "c4": "travessão", "c5": "travessão",
+    "d1": "1.847", "d2": SEM_FONTE, "d3": "número por extenso", "d4": "38%", "d5": "777", "d6": "1.240", "d7": "200",
+    "d8": "12", "d9": "1,2 mil", "d10": "21", "d11": "12.5.3", "d12": "3456", "d13": "US$777", "d14": "2019",
+    "e1": "texto de script com número", "e2": "texto de script com número", "e3": "aria-valuetext", "e4": "777",
+    "e5": "série de números", "e6": "texto de script com número", "e7": "texto de script com número", "e8": "777",
+    "e9": "7%", "e10": "Failed to fetch", "e11": "série de números",
+    "f1": "travessão", "f1c": "travessão", "f2": "travessão", "f3": "travessão", "f4": "texto de script com número",
+    "h1": "abertura encenada", "h2": "abertura encenada", "h3": "pergunta retórica", "h4": "pergunta retórica",
+}
+FURO.update({f"b{i}": "abertura encenada" for i in range(1, 17)})
+
+PASSA = SKILL / "exemplos" / "passa"
+DADOS = {"pedidos": 1240, "taxa": 0.38, "ticket": 87.5, "outra": 38, "serie": [100, 200, 300]}
+
+
+def deck_dom(corpo: str, dados=DADOS, bloco=True, script: str = "") -> Path:
+    _n[0] += 1
+    arq = tmp / f"dom{_n[0]}.html"
+    emb = f'<script id="dados" type="application/json">{json.dumps(dados)}</script>' if bloco else ""
+    arq.write_text(f"<!doctype html><html><head><meta charset=utf-8><title>Deck</title>{emb}</head><body>"
+                   f'<section class="s on"><h1>Titulo do slide</h1>{corpo}</section><script>{script}</script></body></html>',
+                   encoding="utf-8")
+    return arq
+
+
+def dados_arq(dados=DADOS) -> Path:
+    js = tmp / "dados-dom.json"
+    js.write_text(json.dumps(dados), encoding="utf-8")
+    return js
+
+
+if not com_playwright:
+    pulados.append("comando único e DOM (playwright ausente)")
+else:
+    furos = sorted(FUROS.glob("*.html"))
+    confere("R3 os decks de furo estão todos no repo", len(furos) == len(FURO) and {f.stem for f in furos} == set(FURO),
+            str(sorted({f.stem for f in furos} ^ set(FURO))))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        saidas = dict(zip(furos, pool.map(lambda f: deck_unico(f, FUROS / "dados.json"), furos)))
+    for f, r in saidas.items():
+        tudo = r.stdout + r.stderr
+        esperado = FURO.get(f.stem, "?")
+        confere(f"R3 furo {f.stem} reprova pelo comando único: {esperado}",
+                r.returncode == 1 and esperado in tudo and "DECK REPROVADO" in tudo, tudo[-600:])
+
+    # exemplos versionados pelo comando único
+    r = deck_unico(PASSA / "deck.html", PASSA / "dados.json")
+    confere("exemplo passa passa pelo comando único", r.returncode == 0 and "DECK APROVADO" in r.stdout, r.stdout + r.stderr)
+    confere("exemplo passa lista o motivo do data-livre", "[data]" in r.stdout, r.stdout)
+    r = deck_unico(SKILL / "exemplos" / "reprova" / "deck.html", PASSA / "dados.json")
+    tudo = r.stdout + r.stderr
+    for motivo in ("travessão", "abertura encenada", "pergunta retórica", "número por extenso", "série de números",
+                   "número sem fonte", 'não bate com data-fonte="pedidos"', "canvas", "difere do dados.json"):
+        confere(f"exemplo reprova acusa {motivo} pelo comando único", r.returncode == 1 and motivo in tudo, tudo[-800:])
+
+    # a regra do data-fonte
+    js = dados_arq()
+    casos_passa = [
+        ("data-fonte com a precisão mostrada (1,2 mil contra 1240)", '<p><span data-fonte="pedidos">1,2 mil</span> pedidos.</p>'),
+        ("data-fonte exato com milhar pt-BR", '<p><span data-fonte="pedidos">1.240</span> pedidos.</p>'),
+        ("data-formato pct (38% contra 0,38)", '<p><span data-fonte="taxa" data-formato="pct">38</span>% dos pedidos.</p>'),
+        ("unidade em elemento vizinho dentro do data-fonte", '<p><span data-fonte="taxa" data-formato="pct"><b>38</b><i>%</i></span></p>'),
+        ("caminho com índice de lista", '<p><span data-fonte="serie.1">200</span> pedidos.</p>'),
+        ("data-livre passa e entra no relatório", '<p>Em <span data-livre="ano">2017</span> abrimos.</p>'),
+        ("inteiro até 10 sem unidade passa", "<p>O processo tem 3 fases e 10 etapas.</p>"),
+        ("canvas decorativo passa", '<canvas data-livre="decorativo" width="10" height="10"></canvas>'),
+    ]
+    for nome, corpo in casos_passa:
+        r = deck_unico(deck_dom(corpo), js)
+        confere(f"R3 DOM: {nome}", r.returncode == 0, r.stdout + r.stderr)
+    r = deck_unico(deck_dom('<p>Em <span data-livre="ano da abertura">2017</span> abrimos.</p>'), js)
+    confere("R3 DOM: o relatório lista o motivo do data-livre", "ano da abertura" in r.stdout, r.stdout)
+
+    casos_reprova = [
+        ("número que bate por acaso com outra chave do JSON", '<p><span data-fonte="pedidos">38</span> pedidos.</p>',
+         'não bate com data-fonte="pedidos"'),
+        ("número que existe no JSON mas está sem data-fonte", "<p>Foram 200 pedidos.</p>", "número sem fonte"),
+        ("1,3 mil não é 1240", '<p><span data-fonte="pedidos">1,3 mil</span></p>', "não bate"),
+        ("pct sem data-formato não multiplica", '<p><span data-fonte="taxa">38</span>%</p>', "não bate"),
+        ("caminho que não existe", '<p><span data-fonte="nada">38</span></p>', "não aponta para número"),
+        ("8 com unidade em span vizinho", "<p><span>8</span><span>%</span></p>", "8%"),
+        ("canvas sem data-livre", "<canvas></canvas>", "canvas"),
+        ("travessão montado em tempo de execução", '<p id="t"></p>', "travessão"),
+    ]
+    for nome, corpo, motivo in casos_reprova:
+        script = "t.textContent = 'Total ' + String.fromCharCode(8212) + ' ok';" if "execução" in nome else ""
+        r = deck_unico(deck_dom(corpo, script=script), js)
+        tudo = r.stdout + r.stderr
+        confere(f"R3 DOM: {nome} reprova", r.returncode == 1 and motivo in tudo, tudo[-600:])
+    r = deck_unico(deck_dom("<p>Dois pedidos.</p>", bloco=False), js)
+    confere("R3 DOM: falta do bloco #dados reprova", r.returncode == 1 and "falta o bloco" in r.stderr, r.stderr)
+    r = deck_unico(deck_dom("<p>Dois pedidos.</p>", dados={**DADOS, "pedidos": 1300}), js)
+    confere("R3 DOM: bloco #dados diferente do arquivo reprova", r.returncode == 1 and "difere" in r.stderr, r.stderr)
+
+    # literal em script: --ignorar com motivo
+    arq = deck_dom("<p>Dois pedidos.</p>", script="const TAM = [1280, 720];")
+    r = deck_unico(arq, js)
+    confere("R3 literal: [1280, 720] reprova sem --ignorar", r.returncode == 1 and "série de números" in r.stderr, r.stderr)
+    r = deck_unico(arq, js, "--ignorar", "1280=largura do palco", "--ignorar", "720=altura do palco")
+    confere("R3 literal: --ignorar VALOR=MOTIVO libera e lista o motivo",
+            r.returncode == 0 and "largura do palco" in r.stdout, r.stdout + r.stderr)
+    arq = deck_dom("<p>Dois pedidos.</p>", script='const re = /"/g; const n = [1, 2, 3]; const a = `ok ${x ? `b` : "c"}`;')
+    r = deck_unico(arq, js)
+    confere("R3 literal: regex com aspa e template aninhado não confundem o tokenizador",
+            "== 2. literal em script ==\nAPROVADO" in r.stdout, r.stdout + r.stderr)
+
 
 print()
 if pulados:

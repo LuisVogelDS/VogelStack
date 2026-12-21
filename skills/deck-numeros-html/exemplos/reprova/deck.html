@@ -1,7 +1,19 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Deck que reprova</title></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Deck que reprova</title>
+<!-- O bloco #dados difere do dados.json: o pedidos foi trocado à mão. -->
+<script id="dados" type="application/json">{"medido_em": "2026-03-31", "pedidos": 1300, "atraso_separacao_pct": 38, "atraso_expedicao_pct": 12.5, "fracao_atrasada": 0.18}</script>
+</head>
 <body>
-<section class="s on"><h1>Você já parou para pensar quanto custa o atraso?</h1>
-<p>Imagine uma fila de caminhões parada na porta — e ninguém sabe por quê.</p></section>
-<section class="s"><h1>Onde o atraso nasce</h1><p>A separação responde por 73% dos atrasos em 4.512 pedidos.</p></section>
+<section class="s on"><h1>Quanto custa o atraso?</h1>
+<p>Você já parou para pensar nisso. Imagine uma fila de caminhões parada na porta — e ninguém sabe por quê.</p></section>
+<section class="s"><h1>Onde o atraso nasce</h1>
+<p>A separação responde por 73% dos atrasos em 4.512 pedidos, cerca de trinta por dia.</p>
+<!-- Bate por acaso: 38 existe no JSON, mas em outra chave. -->
+<p>Foram <span data-fonte="pedidos">38</span> pedidos medidos.</p>
+<canvas id="grafico" width="300" height="100"></canvas>
+</section>
+<script>
+const serie = [120, 340, 560];
+document.getElementById("grafico").getContext("2d").fillText(serie[0], 10, 10);
+</script>
 </body></html>

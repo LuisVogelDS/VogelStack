@@ -16,6 +16,10 @@ Saem erro de JavaScript não tratado, `console.error` e requisição que falha (
 `console.error` que o navegador registra por causa dela deixam de reprovar.
 Cada slide gera `tela-NN.png`, a foto da última fase; `--texto` grava também `tela-NN.txt` com o texto visível.
 
+Com `--dados dados.json`, cada estado novo (tela ou fase) passa também pela conferência de número no DOM
+(conferir_dom.py): todo número visível precisa estar dentro de data-fonte, que bate com o JSON, ou de data-livre,
+salvo o inteiro de 0 a 10 sem unidade. O bloco <script id="dados"> tem de ser igual ao arquivo. Achado reprova.
+
 Uso:
     python fotografar_telas.py deck.html --saida prints/ [--telas 60] [--setas 300] [--largura 1280 --altura 720]
 
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sys
 import time
@@ -62,9 +67,20 @@ def main() -> int:
                     help="não reprova a requisição que falha com essa URL, nem o console.error ligado a ela (repetível)")
     ap.add_argument("--texto", action="store_true", help="grava tela-NN.txt com o texto visível de cada tela")
     ap.add_argument("--ativo", default=".slide.on, section.on, section.ativo, [data-ativo]")
+    ap.add_argument("--dados", help="dados.json: liga a conferência de número no DOM em cada estado")
     a = ap.parse_args()
 
     from playwright.sync_api import sync_playwright
+
+    dados = None
+    if a.dados:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import conferir_dom
+
+        dados = json.loads(Path(a.dados).read_text(encoding="utf-8"))
+    numeros: dict[tuple, str] = {}  # (motivo, número, trecho) -> "tela N: onde"
+    livres: dict[tuple, int] = {}
+    conferidos: set[str] = set()
 
     saida = Path(a.saida)
     saida.mkdir(parents=True, exist_ok=True)
@@ -110,6 +126,21 @@ def main() -> int:
             casou["ativo"] = casou["ativo"] or achou
             return sig
 
+        def conferir_estado(chave: str, tela: int):
+            if dados is None or chave in conferidos:
+                return
+            conferidos.add(chave)
+            r = conferir_dom.conferir(pg, dados)
+            if r["erroDados"]:
+                numeros.setdefault(("bloco #dados", "", r["erroDados"]), f"tela {tela}")
+            elif r["embutido"] != dados:
+                numeros.setdefault(("bloco #dados", "", "o <script id=\"dados\"> difere do dados.json passado"),
+                                   f"tela {tela}")
+            for x in r["achados"]:
+                numeros.setdefault((x["motivo"], x["numero"], x["trecho"]), f"tela {tela}: {x['onde']}")
+            for x in r["livres"]:
+                livres[(x["motivo"], x["numero"])] = tela
+
         def estado():
             """Espera o DOM e o screenshot ficarem quietos (ou o teto) e devolve
             (assinatura, chave, png, texto, esgotou), em que esgotou diz que o teto acabou sem a tela quietar."""
@@ -135,6 +166,7 @@ def main() -> int:
             return assinatura(), chave, png, texto, esgotou
 
         sig, h, png, txt, esgotou = estado()
+        conferir_estado(h, 1)
         primeiro = ultimo_estado = (sig, h)
         telas = {1: (png, txt)}
         n, parados, setas = 1, 0, 0
@@ -147,6 +179,7 @@ def main() -> int:
             pg.keyboard.press("ArrowRight")
             setas += 1
             sig, h, png, txt, esgotou = estado()
+            conferir_estado(h, n + (1 if sig != ultimo_estado[0] else 0))
             esgotados = esgotados + 1 if esgotou else 0
             if esgotados >= a.esgotadas:
                 motivo_fim = (f"animação que não para: {esgotados} estados seguidos esgotaram --espera "
@@ -183,9 +216,18 @@ def main() -> int:
               file=sys.stderr)
     for e in dict.fromkeys(erros):
         print(e, file=sys.stderr)
+    if dados is not None:
+        for (motivo, numero), tela in sorted(livres.items(), key=lambda x: x[1]):
+            print(f"livre (tela {tela}): {numero} [{motivo}]")
+        for (motivo, numero, trecho), onde in numeros.items():
+            if motivo == "bloco #dados":
+                print(f"bloco #dados ({onde}): {trecho}", file=sys.stderr)
+                continue
+            alvo = f"{numero} em {trecho!r}" if numero and trecho else (numero or (repr(trecho) if trecho else ""))
+            print(f"DOM ({onde}): {motivo}" + (f": {alvo}" if alvo else ""), file=sys.stderr)
     if motivo_fim:
         print(f"reprovado: {motivo_fim}", file=sys.stderr)
-    return 1 if erros or motivo_fim else 0
+    return 1 if erros or motivo_fim or numeros else 0
 
 
 if __name__ == "__main__":
