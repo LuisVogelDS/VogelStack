@@ -108,6 +108,12 @@ class Migracao(Base):
         self.assertEqual(antes, {n: le(self.pasta, n) for n in os.listdir(self.pasta) if n.endswith(".md")})
         self.assertFalse(os.path.exists(os.path.join(self.pasta, "_arquivo")))
 
+    def test_titulo_de_secao_nao_e_prosa(self):
+        memoria(self.pasta, "a.md")
+        with open(os.path.join(self.pasta, "MEMORY.md"), "w", encoding="utf-8") as f:
+            f.write("# Memory Index\n\n- [Alfa](a.md) — g\n")
+        self.assertEqual(im.cmd_migrar(self.pasta, seco=True, saida=mudo), 0)
+
     def test_seco_nao_grava(self):
         self.indice_antigo()
         antes = le(self.pasta, "a.md")

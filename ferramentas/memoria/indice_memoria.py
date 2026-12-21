@@ -168,7 +168,7 @@ def ler_indice(texto):
     entradas, prosa = [], []
     for bruta in texto.splitlines():
         linha = bruta.rstrip()
-        if not linha.strip() or linha.strip() == MARCA or linha.startswith("## "):
+        if not linha.strip() or linha.strip() == MARCA or linha.lstrip().startswith("#"):
             continue
         m = RE_ENTRADA.match(linha)
         if m:
