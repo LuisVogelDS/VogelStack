@@ -25,6 +25,8 @@ jobs:
         run: python3 ferramentas/memoria/test_indice_memoria.py
       - name: Testar o placar da avaliação de skill
         run: python3 skills/avaliar-skill/scripts/test_placar.py
+      - name: Testar o kit da avaliação da antes-de-editar
+        run: python3 evals/antes-de-editar/test_eval.py
       - name: Conferir travessão e caractere de controle
         run: python3 scripts/check-texto.py
       - name: Conferir que o plugin de conteúdo leva cópia idêntica do verificador de texto
