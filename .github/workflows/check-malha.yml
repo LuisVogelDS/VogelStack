@@ -25,3 +25,15 @@ jobs:
         run: python3 ferramentas/memoria/test_indice_memoria.py
       - name: Conferir travessão e caractere de controle
         run: python3 scripts/check-texto.py
+      - name: Conferir que o plugin de conteúdo leva cópia idêntica do verificador de texto
+        run: |
+          if ! cmp -s skills/deck-numeros-html/scripts/verificar_texto.py conteudo/skills/video-produto-html/scripts/verificar_texto.py; then
+            echo "conteudo/skills/video-produto-html/scripts/verificar_texto.py diverge de skills/deck-numeros-html/scripts/verificar_texto.py: edite o do deck e copie por cima."
+            exit 1
+          fi
+      - name: Instalar o Playwright para o teste do fotografador
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Testar o verificador de texto e o fotografador do deck
+        run: python3 skills/deck-numeros-html/scripts/test_deck.py

@@ -2,23 +2,43 @@
 """Fotografa cada tela de um deck HTML a 1280x720, com a animação no estado final.
 
 O deck anda por setas (→ avança uma fase e, no fim das fases, passa ao slide seguinte). O script abre a página
-com `?static=1&final=1` (o template pode honrar), emula movimento reduzido, desliga transições e animações por CSS
-e, a cada tela, aperta → até o slide mudar, fotografando antes de passar (estado final das fases).
-Também sai com 1 se a página lançar erro de JavaScript.
+com `?static=1&final=1` (o template pode honrar, ver o SKILL.md), emula movimento reduzido, desliga transições e
+animações por CSS e aperta → até o deck parar: o laço só encerra depois de duas setas seguidas em que nem a
+assinatura do slide, nem o hash do screenshot, nem o do DOM mudaram. Fase que troca só a classe ou cresce uma barra conta como
+mudança. Antes de cada foto, espera o DOM e o screenshot ficarem quietos (`--quieto`, com teto em `--espera`), para
+pegar o estado final de um contador em JavaScript e não um quadro do meio. Há um teto de setas (`--setas`) contra
+laço infinito; chegar nele, ou no teto de telas, reprova.
+
+Saem erro de JavaScript não tratado, `console.error` e requisição que falha (arquivo ou rede), todos com código 1.
+Cada slide gera `tela-NN.png`, a foto da última fase; `--texto` grava também `tela-NN.txt` com o texto visível.
 
 Uso:
-    python fotografar_telas.py deck.html --saida prints/ [--telas 40] [--largura 1280 --altura 720]
+    python fotografar_telas.py deck.html --saida prints/ [--telas 60] [--setas 300] [--largura 1280 --altura 720]
 
-Seletor do slide ativo: `--ativo ".slide.on, section.on, [data-ativo]"` (ajuste ao template).
+Seletor do slide ativo: `--ativo ".slide.on, section.on, [data-ativo]"` (ajuste ao template). Se nenhum elemento casa
+com o seletor, a assinatura vira o início do texto da página e o script avisa.
 Depende de playwright com chromium instalado.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import sys
+import time
 from pathlib import Path
 
 CSS_FINAL = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}"
+
+JS_DOM = """() => {
+  const s = document.documentElement.outerHTML; let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return s.length + ':' + h + ':' + document.body.innerText.length;
+}"""
+JS_ASSINATURA = """s => {
+  const e = document.querySelector(s);
+  if (e) return [true, e.getAttribute('data-slide') || e.id || e.innerText.slice(0, 80)];
+  return [false, document.body.innerText.slice(0, 80)];
+}"""
 
 
 def main() -> int:
@@ -27,7 +47,11 @@ def main() -> int:
     ap.add_argument("--saida", default="prints")
     ap.add_argument("--largura", type=int, default=1280)
     ap.add_argument("--altura", type=int, default=720)
-    ap.add_argument("--telas", type=int, default=60, help="teto de telas, contra laço infinito")
+    ap.add_argument("--telas", type=int, default=60, help="teto de telas")
+    ap.add_argument("--setas", type=int, default=300, help="teto de setas apertadas, contra laço infinito")
+    ap.add_argument("--quieto", type=int, default=400, help="ms sem mudança no DOM para considerar a tela pronta")
+    ap.add_argument("--espera", type=int, default=4000, help="teto, em ms, da espera por tela quieta")
+    ap.add_argument("--texto", action="store_true", help="grava tela-NN.txt com o texto visível de cada tela")
     ap.add_argument("--ativo", default=".slide.on, section.on, section.ativo, [data-ativo]")
     a = ap.parse_args()
 
@@ -35,47 +59,94 @@ def main() -> int:
 
     saida = Path(a.saida)
     saida.mkdir(parents=True, exist_ok=True)
+    for velho in list(saida.glob("tela-*.png")) + list(saida.glob("tela-*.txt")):
+        velho.unlink()  # sobras de uma rodada anterior com mais telas
     erros: list[str] = []
     url = Path(a.html).resolve().as_uri() + "?static=1&final=1"
+    casou = {"ativo": False}
+    motivo_fim = None
+
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": a.largura, "height": a.altura}, reduced_motion="reduce")
-        pg.on("pageerror", lambda e: erros.append(str(e)))
+        pg.on("pageerror", lambda e: erros.append(f"erro de JavaScript: {e}"))
+        pg.on("console", lambda m: erros.append(f"console.error: {m.text}") if m.type == "error" else None)
+        pg.on("requestfailed", lambda r: erros.append(f"requisição falhou: {r.url} ({r.failure})"))
+        pg.on("response", lambda r: erros.append(f"requisição {r.status}: {r.url}") if r.status >= 400 else None)
         pg.goto(url)
         pg.add_style_tag(content=CSS_FINAL)
-        pg.wait_for_timeout(300)
 
-        def assinatura():
-            return pg.evaluate(
-                "s => { const e = document.querySelector(s); return e ? (e.getAttribute('data-slide') || e.id || e.innerText.slice(0, 80)) : document.body.innerText.slice(0, 80) }",
-                a.ativo,
-            )
+        def assinatura() -> str:
+            achou, sig = pg.evaluate(JS_ASSINATURA, a.ativo)
+            casou["ativo"] = casou["ativo"] or achou
+            return sig
 
-        vistas, ultima, parados, n = [], None, 0, 0
-        # A cada aperto de seta, refotografa a mesma tela: o último print antes de o slide mudar é o estado final.
-        while n <= a.telas:
-            sig = assinatura()
-            if sig != ultima:
-                n += 1
-                ultima, parados = sig, 0
-                if n > a.telas:
-                    break
-            arq = saida / f"tela-{n:02d}.png"
-            pg.screenshot(path=str(arq))
-            if arq.name not in vistas:
-                vistas.append(arq.name)
-            antes = pg.evaluate("() => document.body.innerText")
+        def estado():
+            """Espera o DOM e o screenshot ficarem quietos (ou o teto) e devolve (assinatura, chave, png, texto)."""
+            inicio = desde = time.monotonic()
+            ultimo = pg.evaluate(JS_DOM)
+            while time.monotonic() - inicio < a.espera / 1000:
+                pg.wait_for_timeout(50)
+                atual = pg.evaluate(JS_DOM)
+                if atual != ultimo:
+                    ultimo, desde = atual, time.monotonic()
+                elif time.monotonic() - desde >= a.quieto / 1000:
+                    png = pg.screenshot()
+                    pg.wait_for_timeout(100)
+                    png2 = pg.screenshot()
+                    if png == png2 and pg.evaluate(JS_DOM) == ultimo:
+                        break
+                    ultimo, desde = pg.evaluate(JS_DOM), time.monotonic()
+            png = pg.screenshot()
+            texto = pg.evaluate("() => document.body.innerText")
+            chave = hashlib.sha1(png).hexdigest() + ":" + pg.evaluate(JS_DOM)  # imagem e DOM
+            return assinatura(), chave, png, texto
+
+        sig, h, png, txt = estado()
+        primeiro = ultimo_estado = (sig, h)
+        telas = {1: (png, txt)}
+        n, parados, setas = 1, 0, 0
+        # Cada seta refotografa a mesma tela: a última foto antes de o slide mudar é o estado final dele.
+        while True:
+            if setas >= a.setas:
+                motivo_fim = f"teto de setas ({a.setas}) atingido antes de o deck parar"
+                break
             pg.keyboard.press("ArrowRight")
-            pg.wait_for_timeout(120)
-            if assinatura() == sig and pg.evaluate("() => document.body.innerText") == antes:
+            setas += 1
+            sig, h, png, txt = estado()
+            if (sig, h) == ultimo_estado:
                 parados += 1
                 if parados >= 2:
                     break
+                continue
+            parados = 0
+            if (sig, h) == primeiro:
+                break  # o deck deu a volta ao início
+            if sig != ultimo_estado[0]:
+                n += 1
+                if n > a.telas:
+                    motivo_fim = f"teto de telas ({a.telas}) atingido antes de o deck parar"
+                    break
+            telas[n] = (png, txt)
+            ultimo_estado = (sig, h)
         b.close()
-    print(f"{len(vistas)} telas em {saida}: {', '.join(vistas)}")
-    for e in erros:
-        print(f"erro de JavaScript: {e}", file=sys.stderr)
-    return 1 if erros else 0
+
+    nomes = []
+    for i in sorted(telas):
+        nome = f"tela-{i:02d}.png"
+        (saida / nome).write_bytes(telas[i][0])
+        if a.texto:
+            (saida / f"tela-{i:02d}.txt").write_text(telas[i][1], encoding="utf-8")
+        nomes.append(nome)
+    print(f"{len(nomes)} telas em {saida}: {', '.join(nomes)} ({setas} setas)")
+    if not casou["ativo"]:
+        print(f"aviso: o seletor --ativo não achou elemento; as telas foram contadas pelo texto da página ({a.ativo!r})",
+              file=sys.stderr)
+    for e in dict.fromkeys(erros):
+        print(e, file=sys.stderr)
+    if motivo_fim:
+        print(f"reprovado: {motivo_fim}", file=sys.stderr)
+    return 1 if erros or motivo_fim else 0
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ Se falhar, corrija na origem e rerenderize **a partir do passo que produz o defe
 | preto no meio | 3 (cena sem tomada ou `stageReady` resolvendo cedo); recapture em 2 se a tomada está vazia |
 | erro de JavaScript ou rede abortada | 3 (fonte ou imagem fora de `palco/`) |
 
-Texto do palco e das legendas: rode antes `python ${CLAUDE_SKILL_DIR}/../../../skills/deck-numeros-html/scripts/verificar_texto.py palco/index.html --dados <dados.json>` (travessão, abertura encenada e número sem fonte reprovam).
+Texto do palco e das legendas: rode antes `python ${CLAUDE_SKILL_DIR}/scripts/verificar_texto.py palco/index.html --dados <dados.json>` (cópia idêntica à da skill de deck, que o CI confere) (travessão, abertura encenada e número sem fonte reprovam).
 
 Teto: **3 rodadas** de corrigir e rerenderizar. Na terceira falha, pare e entregue ao dono o relatório do `conferir_video.py`, o que já foi tentado e a hipótese da causa. Passou no script ainda não é aprovado: olhe a folha de contato.
 
