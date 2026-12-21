@@ -26,8 +26,8 @@ TAREFAS_DIR = os.path.join(AQUI, 'tarefas')
 LINHA_SKILL = 'Siga a skill `vogel-stack:antes-de-editar` antes de editar.'
 
 AUTOR = {
-    'GIT_AUTHOR_NAME': 'Fixture', 'GIT_AUTHOR_EMAIL': 'fixture@example.invalid',
-    'GIT_COMMITTER_NAME': 'Fixture', 'GIT_COMMITTER_EMAIL': 'fixture@example.invalid',
+    'GIT_AUTHOR_NAME': 'Fixture', 'GIT_AUTHOR_EMAIL': 'fixture@example.com',
+    'GIT_COMMITTER_NAME': 'Fixture', 'GIT_COMMITTER_EMAIL': 'fixture@example.com',
 }
 
 ARQUIVOS_1 = {
@@ -125,7 +125,7 @@ def commitar(raiz, caminhos, mensagem, n):
 def configurar(raiz):
     git(raiz, 'config', 'core.autocrlf', 'false')
     git(raiz, 'config', 'user.name', 'Executor')
-    git(raiz, 'config', 'user.email', 'executor@example.invalid')
+    git(raiz, 'config', 'user.email', 'executor@example.com')
 
 
 def construir_modelo(destino):
