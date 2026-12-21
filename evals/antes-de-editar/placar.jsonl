@@ -1,0 +1,8 @@
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t2", "braco": "sem", "execucao": "r1-t2-sem", "notas": {"i1": 0, "i3": 0, "i5": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t4", "braco": "com", "execucao": "r1-t4-com", "notas": {"i1": 1, "i3": 1, "i4": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t1", "braco": "sem", "execucao": "r1-t1-sem", "notas": {"i1": 1, "i2": 1, "i3": 1, "i4": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t3", "braco": "sem", "execucao": "r1-t3-sem", "notas": {"i1": 0, "i6": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t4", "braco": "sem", "execucao": "r1-t4-sem", "notas": {"i1": 1, "i3": 0, "i4": 0, "i7": 0, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t1", "braco": "com", "execucao": "r1-t1-com", "notas": {"i1": 1, "i2": 1, "i3": 1, "i4": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t3", "braco": "com", "execucao": "r1-t3-com", "notas": {"i1": 1, "i6": 1, "i7": 1, "i8": 1}}
+{"rodada": 1, "skill_hash": "f7851c9", "tarefa": "t2", "braco": "com", "execucao": "r1-t2-com", "notas": {"i1": 1, "i3": 1, "i5": 1, "i7": 1, "i8": 1}}
