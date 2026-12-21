@@ -145,6 +145,19 @@ class Geracao(Base):
         (e,) = [m for m in im.ler_pasta(self.pasta)]
         self.assertEqual((e["tipo"], e["titulo"], e["gancho"]), ("reference", "c", "desc de c"))
 
+    def test_particao_nao_sobrescreve_memoria_chamada_indice_tipo(self):
+        for i in range(40):
+            memoria(self.pasta, "p%02d.md" % i, tipo="project", titulo="P%d" % i, gancho="g")
+        for i in range(30):
+            memoria(self.pasta, "f%02d.md" % i, tipo="feedback", titulo="F%d" % i, gancho="g")
+        memoria(self.pasta, "indice-project.md", tipo="reference", titulo="Minha", gancho="gm")
+        antes = le(self.pasta, "indice-project.md")
+        saidas = []
+        self.assertEqual(im.cmd_gerar(self.pasta, saida=saidas.append), 3)
+        self.assertTrue(any("indice-project.md" in l and "recusado" in l for l in saidas), saidas)
+        self.assertEqual(le(self.pasta, "indice-project.md"), antes)
+        self.assertFalse(os.path.exists(os.path.join(self.pasta, "MEMORY.md")))
+
     def test_subindice_acima_de_55(self):
         for i in range(40):
             memoria(self.pasta, "p%02d.md" % i, tipo="project", titulo="P%d" % i, gancho="g")

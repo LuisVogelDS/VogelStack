@@ -453,8 +453,26 @@ def foi_marcada(pasta):
     return False
 
 
+class ColisaoSubindice(Exception):
+    """Um subíndice a gravar tem o nome de uma memória do usuário (indice-*.md sem a marca)."""
+
+
+def _colisoes(pasta, arquivos):
+    """Nomes de subíndice a gravar que já existem na pasta sem a MARCA: são memórias do usuário."""
+    return sorted(n for n in arquivos if n != "MEMORY.md"
+                  and os.path.isfile(os.path.join(pasta, n))
+                  and MARCA not in _ler(os.path.join(pasta, n)))
+
+
 def gravar_indices(pasta, arquivos):
-    """Grava MEMORY.md e subíndices; guarda a cópia do que muda; relê o gravado."""
+    """Grava MEMORY.md e subíndices; guarda a cópia do que muda; relê o gravado.
+    Recusa, sem gravar nada, se um subíndice cairia sobre uma memória do usuário."""
+    colide = _colisoes(pasta, arquivos)
+    if colide:
+        raise ColisaoSubindice(
+            "o índice precisa partir em %s, mas já existe uma memória com esse nome. "
+            "Renomeie a memória (e o link dela, se houver) e gere de novo; nada foi gravado."
+            % ", ".join(colide))
     mudou = []
     for nome, texto in arquivos.items():
         caminho = os.path.join(pasta, nome)
@@ -503,7 +521,11 @@ def cmd_gerar(pasta, checar=False, seco=False, forcar=False, saida=print):
         return 0
     with trava(pasta):
         arquivos, _, _ = gerar_textos(pasta)
-        mudou = gravar_indices(pasta, arquivos)
+        try:
+            mudou = gravar_indices(pasta, arquivos)
+        except ColisaoSubindice as e:
+            saida("recusado: %s" % e)
+            return 3
     saida("gravado: " + (", ".join(mudou) if mudou else "nada mudou"))
     return 0
 
@@ -635,7 +657,11 @@ def _migrar(pasta, seco, saida):
     arquivos, avisos, _ = gerar_textos(pasta)
     for a in avisos:
         saida("aviso: " + a)
-    mudou = gravar_indices(pasta, arquivos)
+    try:
+        mudou = gravar_indices(pasta, arquivos)
+    except ColisaoSubindice as e:
+        saida("recusado: %s" % e)
+        return 8
     saida("migrado: %d arquivos; índice gravado (%s)" % (len(mudariam), ", ".join(mudou) or "nada mudou"))
     return 0
 
@@ -761,8 +787,11 @@ def _processa(pasta, nome, caminho):
     if ehindice and os.path.isfile(caminho):
         rel = _absorver(pasta, nome, entradas_todas)
     arquivos, avisos, _ = gerar_textos(pasta)
-    gravar_indices(pasta, arquivos)
     msgs = []
+    try:
+        gravar_indices(pasta, arquivos)
+    except ColisaoSubindice as e:
+        return _contexto(["Índice não regenerado: %s" % e])
     if rel["absorvidos"]:
         msgs.append("Índice regenerado. Absorvido da linha à mão para o frontmatter: " +
                     _reverte_texto(rel["absorvidos"], "."))
