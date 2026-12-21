@@ -29,18 +29,22 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 - Enquanto o usuário manda pedidos, a sessão está em coleta: registre as palavras dele num documento do projeto e espere. Na dúvida se a lista acabou, pergunte.
 - Depois, diagnóstico numa leva só, um leitor por território de código (não por pedido). Pergunta nova sobre território já lido vai ao agente que o leu.
 - O custo de cada item sai do diagnóstico, nunca de palpite. Item de gosto vira pergunta de design ao dono.
-- O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado em rodadas anteriores sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato, e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado. Em 09/11/2026, seis pedidos de um jogo voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
+- O plano escreve objetivos e não objetivos: o que a leva entrega e o que fica de fora de propósito, para a frente não crescer por conta própria. O que o dono já descartou entra como não objetivo.
+- O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado. Em 09/11/2026, seis pedidos de um jogo voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
 - Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo em tokens e cota (prazo em tempo humano não se estima, ver o princípio nº 25 em [[vogel-stack/principios|Princípios Gerais]]) (ou ao orquestrador acima, se o dono não está; ver §6).
 
 ## 3. Contrato de frente (um por frente)
 
-1. Entrega: o que volta, numa frase.
+1. Objetivo: o que volta, numa frase.
 2. Território: arquivos e recursos que só ela altera; o que só lê.
-3. Formato de retorno: conclusão, lista estruturada ou diff. Nunca despejo de arquivo.
-4. Critério de pronto: como o orquestrador saberá que terminou bem.
-5. Orçamento: teto de turnos (em geral 2; o segundo fecha sem pedir terceiro), cada teste roda uma vez, poucas imagens, o que cortar primeiro. Vai no prompt do primeiro disparo.
+3. Entradas: o que ler, por caminho e seção, e o que não carregar ("não carregue X"), para a frente não gastar contexto à toa.
+4. Formato de retorno: conclusão, lista estruturada ou diff. Nunca despejo de arquivo.
+5. Critério de pronto e prova esperada: o que o orquestrador verá (saída, print, hash) para saber que terminou bem.
+6. Restrições reais e orçamento: o que de fato limita (fila, regra de git, cota), o teto de turnos (em geral 2; o segundo fecha sem pedir terceiro), cada teste roda uma vez, poucas imagens, o que cortar primeiro. Vai no prompt do primeiro disparo.
 
-Os itens 4 e 5 e a autorização de ação que sai da máquina vão também num bloco que máquina e gente leem, colado no fim do prompt de disparo:
+O brief diz o que se quer e como se confere, e não dita a sequência de passos. Também não anexa palpite de causa, pois o palpite estreita a busca; o que já se sabe entra como fato, e a hipótese, marcada como hipótese.
+
+Os itens 5 e 6 e a autorização de ação que sai da máquina vão também num bloco que máquina e gente leem, colado no fim do prompt de disparo:
 
 ```
 <contrato>
@@ -64,7 +68,7 @@ Os tipos de subagente (executor, corretor, leitor, mecânico, especialista, arqu
 - O plano traz o tipo por item delegado e o disparo o segue. Discordar exige motivo na descrição (`[opus: física do corpo]`).
 - Sobe-se um degrau só por sinal objetivo: bateria ou teste reprovado, build quebrado, recusa do usuário. Esforço antes de modelo.
 - Corretor que falhou duas vezes (a segunda com evidência nova) sobe para especialista, sem tentativa do orquestrador no meio.
-- Prompt de correção traz sintoma e evidência; a hipótese vai marcada como hipótese. As falhas da mesma rodada vão juntas.
+- Prompt de correção traz sintoma e evidência, com a hipótese marcada como tal (regra do §3). As falhas da mesma rodada vão juntas.
 - Muitas imagens vão para um leitor. O orquestrador lê só as 2 ou 3 que vão ao dono e confere as aprovadas por amostra.
 - O tipo vale por turno: o turno que só compila, testa e relata desce para executor.
 
@@ -82,7 +86,7 @@ Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada 
 - Frente não espera recurso caro (Unity, build, bateria) em primeiro plano por mais de alguns minutos: a regra do §3 continua, e a sobra de cota não a suspende.
 - Antes de disparar, o orquestrador diz ao dono quantas frentes vão em Opus e por quê.
 
-Origem: numa rodada de 29 frentes (noite de 08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas elas, inclusive leitores, mecânicos e corretor. A noite levou 34 pontos da cota semanal, e a medição posterior estimou que a mesma entrega caberia em cerca de metade. As duas frentes em Sonnet entregaram o pedido sem perda de qualidade.
+Origem: numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas, até em leitores e mecânicos. A noite levou 34 pontos da cota semanal, e a medição estimou que a mesma entrega caberia em cerca de metade; as duas frentes em Sonnet não perderam qualidade.
 
 ## 5. Quem delega recolhe
 
@@ -104,7 +108,7 @@ Origem: numa rodada de 29 frentes (noite de 08 para 09/11/2026), "gastar o créd
 
 Vale quando o dono deixou o trabalho rodando (rodada noturna) ou quando há um orquestrador acima de você.
 
-- **Dono ausente:** não pergunte nem espere. Decida pelo padrão sensato, registre a decisão onde o projeto registra (quadro, ADR, nota de passagem) e guarde a pergunta para a nota final. Decisão do dono por natureza (negócio, dinheiro, cliente, publicação, irreversível) não se toma: faça a opção conservadora, se houver, e liste a escolha para a manhã. Achado desse tipo (página no ar que contraria o que o projeto vetou) sobe no relato na hora.
+- **Dono ausente:** não pergunte nem espere. Decida pelo padrão sensato e guarde a pergunta para a nota final. Cada decisão ganha uma linha no log de decisões, um arquivo do projeto (por exemplo `docs/decisoes-rodada.md`) que o dono audita de manhã: quando, o quê, por quê e como desfazer. Decisão do dono por natureza (negócio, dinheiro, cliente, publicação, irreversível) não se toma: faça a opção conservadora, se houver, e liste a escolha para a manhã. Achado desse tipo (página no ar que contraria o que o projeto vetou) sobe no relato na hora.
 - **Orquestrador acima:** plano curto antes do primeiro disparo, com as entregas em ordem; uma linha por entrega fechada, com o hash; resumo final com o que entrou, como foi verificado, o que ficou pendente e as perguntas ao dono. O endereço dele pode mudar a cada retomada: ache-o pelo apelido estável combinado no disparo, e não pelo último nome visto.
 - **O pedido é o guia:** regra que chega no meio da rodada soma prática e não troca o pedido. A cada atualização, do dono ou de cima, e a cada retomada, releia o pedido original e confira se o trabalho em curso ainda serve a ele; frente puxada para infraestrutura que ninguém pediu volta ao pedido.
 - **Prazo em horas:** a janela de relógio que o dono deu (não é estimativa de esforço): hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
