@@ -14,6 +14,19 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/memoria-indice.py\"",
+            "timeout": 15,
+            "statusMessage": "Atualizando índice da memória..."
+          }
+        ]
+      }
     ]
   }
 }

@@ -7,6 +7,7 @@ Esta pasta tem `medicao/` e o sincronizador. As demais ferramentas moram nos plu
 | Pasta | O que tem | Onde vai |
 |---|---|---|
 | `medicao/` | `medir_tokens.py` (onde os tokens dos subagentes foram) | `Ferramentas/` dos projetos que o usam |
+| `memoria/` | `indice_memoria.py` (gera o `MEMORY.md` das pastas de memória a partir dos arquivos; hook em `hooks/memoria-indice.py`) | roda do próprio plugin, sem cópia |
 
 ## Manifesto
 

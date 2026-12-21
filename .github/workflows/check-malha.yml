@@ -21,5 +21,7 @@ jobs:
         run: python3 scripts/check-neutralidade.py
       - name: Provar o checador de texto com o defeito plantado
         run: python3 scripts/test_check_texto.py
+      - name: Testar o gerador do índice de memória
+        run: python3 ferramentas/memoria/test_indice_memoria.py
       - name: Conferir travessão e caractere de controle
         run: python3 scripts/check-texto.py
