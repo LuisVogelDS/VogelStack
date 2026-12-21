@@ -32,8 +32,10 @@ LIMITE_PARA_SUBINDICE = 55
 GANCHO_MAX = 200
 MEMORIA_MAX_LINHAS = 60
 ORDEM_TIPOS = ["user", "feedback", "project", "reference"]
-RE_ENTRADA = re.compile(r"^- \[(.*?)\]\(([^)]+\.md)\)(?: — (.*))?$")
-RE_QUASE_ENTRADA = re.compile(r"^- \[.*?\]\([^)]+\.md\)")
+# O nome do arquivo pode ter ")" (ex.: nota (1).md): o fim do link é o primeiro ".md)" depois
+# do qual só falta o gancho ou o fim da linha.
+RE_ENTRADA = re.compile(r"^- \[(.*?)\]\((.+?\.md)\)(?: — (.*))?$")
+RE_QUASE_ENTRADA = re.compile(r"^- \[.*?\]\(.+?\.md\)")
 RE_PASTA_MEMORIA = re.compile(r"/\.claude/projects/[^/]+/memory/")
 FORMATO_ENTRADA = "- [Título](arquivo.md) — gancho"
 NOME_TRAVA = ".indice-memoria.lock"
@@ -88,7 +90,9 @@ def _gravar(caminho, texto):
 
 
 class trava:
-    """Lockfile na pasta, com timeout; trava velha (processo morto) é retirada."""
+    """Lockfile na pasta, com timeout. A trava velha é retirada por idade (mais de `velha`
+    segundos, 60 por padrão), e não por checagem de processo: o gerador não sabe se o dono da
+    trava morreu, só que ela passou do tempo que uma gravação leva."""
 
     def __init__(self, pasta, timeout=10.0, velha=60.0):
         self.caminho = os.path.join(pasta, NOME_TRAVA)
@@ -258,13 +262,20 @@ def ler_memoria(caminho):
     return dados_memoria(_ler(caminho), os.path.basename(caminho))
 
 
-def _eh_memoria(nome):
-    return nome.endswith(".md") and nome != "MEMORY.md" and not nome.startswith("indice-")
+def _eh_subindice(pasta, nome):
+    """Subíndice é só o indice-*.md que leva a MARCA; `indice-de-precos.md` sem marca é memória."""
+    caminho = os.path.join(pasta, nome)
+    return (nome.startswith("indice-") and nome.endswith(".md") and os.path.isfile(caminho)
+            and MARCA in _ler(caminho))
+
+
+def _eh_memoria(nome, pasta):
+    return nome.endswith(".md") and nome != "MEMORY.md" and not _eh_subindice(pasta, nome)
 
 
 def ler_pasta(pasta):
     return [ler_memoria(os.path.join(pasta, n)) for n in sorted(os.listdir(pasta))
-            if _eh_memoria(n) and os.path.isfile(os.path.join(pasta, n))]
+            if _eh_memoria(n, pasta) and os.path.isfile(os.path.join(pasta, n))]
 
 
 def ler_indice(texto):
@@ -287,8 +298,7 @@ def ler_indice(texto):
 def _nomes_indices(pasta):
     nomes = ["MEMORY.md"] if os.path.isfile(os.path.join(pasta, "MEMORY.md")) else []
     nomes += sorted(n for n in os.listdir(pasta)
-                    if n.startswith("indice-") and n.endswith(".md")
-                    and os.path.isfile(os.path.join(pasta, n)))
+                    if _eh_subindice(pasta, n))
     return nomes
 
 
@@ -298,7 +308,7 @@ def ler_indices(pasta):
     entradas, prosa = [], []
     for n in _nomes_indices(pasta):
         e, p = ler_indice(_ler(os.path.join(pasta, n)))
-        entradas += [x for x in e if not x[0].startswith("indice-")]
+        entradas += [x for x in e if not _eh_subindice(pasta, x[0])]
         prosa += [(n, l) for l in p]
     return entradas, prosa
 
@@ -660,7 +670,7 @@ def _absorver(pasta, arquivo_indice, entradas_todas):
         if m["valido"] and m["arquivo"] not in listados:
             r["voltam"].append(m["arquivo"])
     for arq, titulo, gancho in entradas:
-        if arq.startswith("indice-") or "/" in arq or not _eh_memoria(arq):
+        if "/" in arq or not _eh_memoria(arq, pasta):
             continue
         caminho = os.path.join(pasta, arq)
         if not os.path.isfile(caminho):
@@ -721,8 +731,8 @@ def processa_hook(payload):
         if foi_marcada(pasta):
             return _bloqueio(
                 "Esta pasta de memória já foi gerada por indice_memoria.py, mas o MEMORY.md "
-                "está sem a linha da marca (ou sumiu), e o hook não a regenerou. Nada foi "
-                "gravado. Restaure o MEMORY.md a partir da cópia mais recente em %s/<data>/ "
+                "está sem a linha da marca (ou sumiu), e o hook não a regenerou. A edição do "
+                "agente foi gravada, mas o índice não foi regenerado. Restaure o MEMORY.md a partir da cópia mais recente em %s/<data>/ "
                 "(ou rode `indice_memoria.py gerar <pasta> --forcar`, que guarda cópia), e "
                 "não escreva o índice à mão." % os.path.basename(raiz_arquivo(pasta)))
         return None
@@ -743,10 +753,10 @@ def _processa(pasta, nome, caminho):
             "%d linha(s) em %s não são entradas (ex.: %r). A entrada tem o formato `%s`. "
             "Grave esse conteúdo no arquivo de memória certo (ou em um novo, com frontmatter), "
             "com `metadata.titulo` e `metadata.gancho`, e apague a linha solta do índice. "
-            "Nada foi gravado: o índice e as memórias ficaram como estavam, e o índice só é "
+            "A edição do agente foi gravada, mas o índice não foi regenerado: ele só é "
             "regenerado depois que a prosa sair.%s" % (len(prosa), arq, linha[:80], FORMATO_ENTRADA, dica))
     era_listado = {a for a, _, _ in entradas_todas}
-    ehindice = nome == "MEMORY.md" or nome.startswith("indice-")
+    ehindice = nome == "MEMORY.md" or _eh_subindice(pasta, nome)
     rel = {"absorvidos": [], "revertidos": [], "voltam": [], "complexos": []}
     if ehindice and os.path.isfile(caminho):
         rel = _absorver(pasta, nome, entradas_todas)
@@ -770,7 +780,7 @@ def _processa(pasta, nome, caminho):
     relevantes = [a for a in avisos if ehindice or a.startswith(nome + ":") or a.startswith("MEMORY.md:")]
     if relevantes:
         msgs.append("Avisos: " + "; ".join(relevantes) + ".")
-    if _eh_memoria(nome) and nome not in era_listado:
+    if _eh_memoria(nome, pasta) and nome not in era_listado:
         msgs.append(DICA_DURABILIDADE)
     return _contexto(msgs)
 
@@ -779,7 +789,7 @@ def ler_ant(indice_texto, pasta):
     """Entradas do MEMORY.md dado e dos subíndices já gravados."""
     entradas, _ = ler_indice(indice_texto)
     for n in os.listdir(pasta):
-        if n.startswith("indice-") and n.endswith(".md"):
+        if _eh_subindice(pasta, n):
             e, _ = ler_indice(_ler(os.path.join(pasta, n)))
             entradas += e
     return entradas

@@ -379,7 +379,8 @@ class Mensagens(Base):
         r = self.hook("MEMORY.md")
         self.assertIn(im.FORMATO_ENTRADA, r["reason"])
         self.assertIn("travessão", r["reason"])
-        self.assertIn("Nada foi gravado", r["reason"])
+        self.assertIn("índice não foi regenerado", r["reason"])
+        self.assertIn("edição do agente foi gravada", r["reason"])
 
     def test_avisos_vao_para_o_contexto(self):
         self.gerado()
@@ -387,6 +388,41 @@ class Mensagens(Base):
         ctx = self.hook("n.md")["hookSpecificOutput"]["additionalContext"]
         self.assertIn("gancho com 201", ctx)
         self.assertIn("linhas (limite 60)", ctx)
+
+
+class NomesDificeis(Base):
+    def gerado(self):
+        memoria(self.pasta, "a.md", tipo="user", titulo="Alfa", gancho="ga")
+        im.cmd_gerar(self.pasta, saida=mudo)
+
+    def test_nome_com_parenteses_nao_vira_prosa(self):
+        self.gerado()
+        memoria(self.pasta, "nota (1).md", titulo="Nota", gancho="g1")
+        r = self.hook("nota (1).md")
+        self.assertNotEqual((r or {}).get("decision"), "block", r)
+        self.assertIn("(nota (1).md) — g1", le(self.pasta, "MEMORY.md"))
+        entradas, prosa = im.ler_indices(self.pasta)
+        self.assertEqual(prosa, [])
+        self.assertIn(("nota (1).md", "Nota", "g1"), entradas)
+        # depois de apagar o arquivo o índice ainda deixa a pasta escrever
+        os.remove(os.path.join(self.pasta, "nota (1).md"))
+        self.assertNotEqual((self.hook("MEMORY.md") or {}).get("decision"), "block")
+        self.assertEqual(im.cmd_gerar(self.pasta, checar=True, saida=mudo), 0)
+
+    def test_gancho_com_md_e_parenteses_continua_inteiro(self):
+        m = im.RE_ENTRADA.match("- [T](a.md) — veja (b.md)")
+        self.assertEqual((m.group(2), m.group(3)), ("a.md", "veja (b.md)"))
+
+    def test_memoria_chamada_indice_sem_marca_e_memoria(self):
+        self.gerado()
+        memoria(self.pasta, "indice-de-precos.md", tipo="reference", titulo="Preços", gancho="gp")
+        r = self.hook("indice-de-precos.md")
+        self.assertNotEqual((r or {}).get("decision"), "block", r)
+        self.assertIn("(indice-de-precos.md) — gp", le(self.pasta, "MEMORY.md"))
+        self.assertEqual([m["arquivo"] for m in im.ler_pasta(self.pasta)].count("indice-de-precos.md"), 1)
+        self.assertEqual(im.ler_indices(self.pasta)[1], [])
+        self.assertNotEqual((self.hook("MEMORY.md") or {}).get("decision"), "block")
+        self.assertEqual(im.cmd_gerar(self.pasta, checar=True, saida=mudo), 0)
 
 
 class PastaDesligada(Base):
