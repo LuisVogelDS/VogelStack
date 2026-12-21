@@ -47,6 +47,48 @@ Auto-memória serve só a preferência pessoal que não afeta o repo. Fato de pr
 | Preferência pessoal, vale em todo repo | `~/.claude/CLAUDE.md` |
 | Auto-memória | local da máquina; nunca para fato de projeto |
 
+## Revisão periódica
+
+Registrar a lição na hora pega o erro que alguém notou. A revisão periódica pega o que ninguém notou, olhando uma amostra do trabalho dos agentes em intervalos fixos (por exemplo, a cada duas semanas). Ela não pede skill própria: é um roteiro que a instalação roda com o que tiver de medição, e cada resposta traz a evidência e o identificador do item da amostra.
+
+### Perguntas fixas
+
+Cada pergunta tem um lado de script, que conta, e um lado de leitura, que só atua sobre a amostra.
+
+| # | Pergunta |
+| - | - |
+| P0 | As ações da revisão anterior deram efeito? |
+| P1 | O que aconteceu no período (conversas, pedidos tratados, parciais e pendentes, custo)? |
+| P2 | Quais tipos de agente e modelos entregaram, e quais voltaram com retrabalho? |
+| P3 | Que demandas não se alcançaram, e por quê: pedido ambíguo, ferramenta, modelo ou limite externo? |
+| P4 | Onde o dono interveio (correção, permissão negada, pergunta, repasse de print ou log)? |
+| P5 | Que ferramentas faltam? Os agrupamentos da P4 que se repetem em duas ou mais conversas dão nome à capacidade ausente. |
+| P6 | Memória e instruções estão boas? Procure o que está desatualizado, redundante, verboso ou órfão. |
+| P7 | O método do projeto está bom? Procure conflito entre regra escrita e uso real. |
+| P8 | O método da stack está bom? Skills chamadas, lições registradas e texto neutro que valha propor. |
+
+### Do achado à ação
+
+Cada achado desce o funil nesta ordem, e para no primeiro degrau que pegar a falha:
+
+1. estrutura (script, hook, teste, lint ou campo no sistema);
+2. passo em skill existente (skill nova só como proposta);
+3. linha de instrução no `CLAUDE.md`/`AGENTS.md`;
+4. memória, só para preferência pessoal;
+5. ferramenta nova, como frente de trabalho;
+6. backlog.
+
+A ação só entra na lista com uma `verificacao`, numérica ou declarada como qualitativa. A mesma proposta recusada não volta enquanto os números dela não mudarem.
+
+### Conferência da revisão anterior
+
+A revisão seguinte abre conferindo as ações da anterior: para cada ação feita, mede a métrica na janela depois da mudança e marca `verificada`, `sem-efeito` ou `piorou`. Ação qualitativa entra na amostra como item obrigatório. Ação `sem-efeito` duas vezes seguidas vira achado da P7, porque aí o problema é o próprio método.
+
+### Lições da primeira revisão
+
+- **O estado registrado de um disparo não prova fracasso.** Um disparo marcado como falho ou perdido pode ter entregue: confira a prova no texto final do agente, e exclua da conta o trabalho ainda em curso na hora da medição.
+- **A amostra precisa de teto por conversa.** Sem ele, uma conversa longa ocupa a amostra inteira e o achado vira retrato dela, e não do período.
+
 ## Instalar e atualizar o plugin nas duas máquinas
 
 O marketplace `vogel-stack-local` aponta para a pasta do clone, então o plugin lê do diretório e não de cópia em cache: edição de skill vale na próxima sessão ou em `/reload-plugins`. Em cada máquina, uma vez (passo a passo em [[quickstart]]):
