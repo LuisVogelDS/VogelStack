@@ -1,26 +1,30 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Gera o MEMORY.md de uma pasta de memoria a partir dos proprios arquivos.
+"""Gera o MEMORY.md de uma pasta de memória a partir dos próprios arquivos.
 
 Uso:
   indice_memoria.py gerar  <pasta> [--checar] [--seco] [--forcar]
   indice_memoria.py migrar <pasta> [--seco]
-  indice_memoria.py hook          (PostToolUse, JSON no stdin)
+  indice_memoria.py hook          (PostToolUse, JSON no stdin, UTF-8)
 
-Cada memoria e um .md com frontmatter. A linha do indice sai de `metadata.titulo` e
-`metadata.gancho`; faltando, o titulo e o `name` e o gancho e a `description`. O tipo
-vem de `metadata.type` ou de `type` (formato antigo). So stdlib.
+Cada memória é um .md com frontmatter. A linha do índice sai de `metadata.titulo` e
+`metadata.gancho`; faltando, o título é o `name` e o gancho é a `description`. O tipo
+vem de `metadata.type` ou de `type` (formato antigo). Só stdlib.
 
-Nada se apaga: toda reescrita guarda antes a copia em `_arquivo/AAAA-MM-DD/` e relê o
-arquivo depois de gravar. O MEMORY.md gerado abre com a MARCA; o hook so mexe em pasta
-que a tem, e tirar a marca desliga a pasta.
+Nada se apaga: toda reescrita guarda antes o estado anterior em uma pasta irmã da
+memória, `memory-arquivo/AAAA-MM-DD/` (fora da pasta de memória, para a cópia não ser
+lida como memória). Se o destino do dia já existe com outro conteúdo, a cópia ganha
+contador (`MEMORY.2.md`, `MEMORY.3.md`). A gravação é atômica (arquivo temporário e
+`os.replace`), relê o arquivo depois e roda sob um lockfile na pasta. O MEMORY.md gerado
+abre com a MARCA; o hook só mexe em pasta que a tem, e, se uma pasta que já foi gerada
+perde a marca, ele bloqueia em vez de ignorar.
 """
 import datetime
 import json
 import os
 import re
-import shutil
 import sys
+import time
 
 MARCA = "<!-- gerado por indice_memoria.py; edite os arquivos de memoria -->"
 LIMITE_LINHAS = 60
@@ -29,24 +33,103 @@ GANCHO_MAX = 200
 MEMORIA_MAX_LINHAS = 60
 ORDEM_TIPOS = ["user", "feedback", "project", "reference"]
 RE_ENTRADA = re.compile(r"^- \[(.*?)\]\(([^)]+\.md)\)(?: — (.*))?$")
+RE_QUASE_ENTRADA = re.compile(r"^- \[.*?\]\([^)]+\.md\)")
 RE_PASTA_MEMORIA = re.compile(r"/\.claude/projects/[^/]+/memory/")
+FORMATO_ENTRADA = "- [Título](arquivo.md) — gancho"
+NOME_TRAVA = ".indice-memoria.lock"
+NOME_SENTINELA = ".marcada"
 DICA_DURABILIDADE = (
-    "Memoria nova: confira o teste de durabilidade. Voce poria isto no prompt de outra "
-    "tarefa? Se nao, o texto vai para o plano, a skill, os pedidos ou o backlog, e nao "
-    "para a memoria."
+    "Memória nova: confira o teste de durabilidade. Você poria isto no prompt de outra "
+    "tarefa? Se não, o texto vai para o plano, a skill, os pedidos ou o backlog, e não "
+    "para a memória."
 )
 
 
-# ---------- leitura ----------
+# ---------- leitura e gravação ----------
+
+def _tentar(fn, tentativas=20, espera=0.05):
+    """Repete a operação no PermissionError passageiro do Windows (arquivo em troca)."""
+    for k in range(tentativas):
+        try:
+            return fn()
+        except PermissionError:
+            if k == tentativas - 1:
+                raise
+            time.sleep(espera)
+
 
 def _ler(caminho):
-    with open(caminho, "rb") as f:
-        return f.read().decode("utf-8")
+    def _f():
+        with open(caminho, "rb") as f:
+            return f.read().decode("utf-8")
+    return _tentar(_f)
+
+
+def _ler_bytes(caminho):
+    def _f():
+        with open(caminho, "rb") as f:
+            return f.read()
+    return _tentar(_f)
 
 
 def _gravar(caminho, texto):
-    with open(caminho, "wb") as f:
-        f.write(texto.encode("utf-8"))
+    """Grava em arquivo temporário da mesma pasta e troca por os.replace."""
+    tmp = "%s.%d.tmp" % (caminho, os.getpid())
+    try:
+        with open(tmp, "wb") as f:
+            f.write(texto.encode("utf-8"))
+        _tentar(lambda: os.replace(tmp, caminho))
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+class trava:
+    """Lockfile na pasta, com timeout; trava velha (processo morto) é retirada."""
+
+    def __init__(self, pasta, timeout=10.0, velha=60.0):
+        self.caminho = os.path.join(pasta, NOME_TRAVA)
+        self.timeout = timeout
+        self.velha = velha
+
+    def __enter__(self):
+        limite = time.time() + self.timeout
+        while True:
+            try:
+                fd = os.open(self.caminho, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                try:
+                    os.write(fd, str(os.getpid()).encode("ascii"))
+                finally:
+                    os.close(fd)
+                return self
+            except (FileExistsError, PermissionError):
+                try:
+                    idade = time.time() - os.path.getmtime(self.caminho)
+                except OSError:
+                    time.sleep(0.01)
+                    continue  # sumiu entre o open e o stat: tenta de novo
+                if idade > self.velha:
+                    # o rename só dá certo para um dos concorrentes
+                    descarte = "%s.velha.%d" % (self.caminho, os.getpid())
+                    try:
+                        os.rename(self.caminho, descarte)
+                        os.remove(descarte)
+                    except OSError:
+                        pass
+                    continue
+                if time.time() > limite:
+                    raise TimeoutError("trava da pasta de memória ocupada: " + self.caminho)
+                time.sleep(0.05)
+
+    def __exit__(self, *a):
+        try:
+            os.remove(self.caminho)
+        except OSError:
+            pass
+        return False
 
 
 def _nl(texto):
@@ -85,28 +168,42 @@ def partir(texto):
 
 
 def campos(fm):
-    """Le name/description/type no topo e o bloco metadata. Retorna (topo, meta, fim_meta)
-    em que fim_meta e o indice (em fm) logo depois da ultima linha do bloco metadata."""
+    """Lê name/description/type no topo e o bloco metadata.
+
+    Retorna (topo, meta, fim_meta, complexo): fim_meta é o índice (em fm) logo depois da
+    última linha do bloco metadata; complexo é True quando o metadata tem algo além de
+    `chave: valor` plano (lista, aninhamento, forma inline), caso em que não se reescreve."""
     topo, meta = {}, {}
     em_meta = False
     fim_meta = None
+    complexo = False
+    recuo_meta = None
     i = 1
     n = len(fm) - 1
     while i < n:
         linha = fm[i].rstrip("\r\n")
         m_top = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", linha)
-        m_fil = re.match(r"^\s+([A-Za-z_][\w-]*):\s*(.*)$", linha)
+        m_fil = re.match(r"^(\s+)([A-Za-z_][\w-]*):\s*(.*)$", linha)
         if m_top:
             em_meta = False
             chave, valor = m_top.group(1), m_top.group(2)
-            if chave == "metadata" and not valor.strip():
-                em_meta = True
-                fim_meta = i + 1
+            if chave == "metadata":
+                if not valor.strip():
+                    em_meta = True
+                    recuo_meta = None
+                    fim_meta = i + 1
+                    i += 1
+                    continue
+                complexo = True  # forma inline: `metadata: {type: user}`
+            alvo, chave_alvo = topo, chave
+        elif em_meta and linha.strip() and not linha.lstrip().startswith("#"):
+            if not m_fil or (recuo_meta is not None and m_fil.group(1) != recuo_meta):
+                complexo = True  # item de lista ou filho aninhado
                 i += 1
                 continue
-            alvo, chave_alvo = topo, chave
-        elif m_fil and em_meta:
-            alvo, chave_alvo, valor = meta, m_fil.group(1), m_fil.group(2)
+            if recuo_meta is None:
+                recuo_meta = m_fil.group(1)
+            alvo, chave_alvo, valor = meta, m_fil.group(2), m_fil.group(3)
             fim_meta = i + 1
         else:
             i += 1
@@ -123,21 +220,24 @@ def campos(fm):
         else:
             alvo[chave_alvo] = _decodifica(valor)
         i += 1
-    return topo, meta, fim_meta
+    inline = topo.get("metadata")
+    if inline:
+        m = re.search(r"\btype\s*:\s*([\w-]+)", inline)
+        if m:
+            meta.setdefault("type", m.group(1))
+    return topo, meta, fim_meta, complexo
 
 
-def ler_memoria(caminho):
-    """Dicionario com os dados do arquivo, ou com valido=False."""
-    texto = _ler(caminho)
-    nome_arq = os.path.basename(caminho)
-    info = {"arquivo": nome_arq, "texto": texto, "valido": False,
+def dados_memoria(texto, nome_arq):
+    """Dicionário com os dados de um arquivo de memória, ou com valido=False."""
+    info = {"arquivo": nome_arq, "texto": texto, "valido": False, "complexo": False,
             "linhas": len(texto.splitlines())}
     p = partir(texto)
     if p:
         fm, corpo = p
-        topo, meta, fim_meta = campos(fm)
+        topo, meta, fim_meta, complexo = campos(fm)
         name, desc = _um_espaco(topo.get("name")), _um_espaco(topo.get("description"))
-        info.update(topo=topo, meta=meta, fm=fm, fim_meta=fim_meta)
+        info.update(topo=topo, meta=meta, fm=fm, fim_meta=fim_meta, complexo=complexo)
         if name or desc:
             info.update(
                 valido=True,
@@ -154,6 +254,10 @@ def ler_memoria(caminho):
     return info
 
 
+def ler_memoria(caminho):
+    return dados_memoria(_ler(caminho), os.path.basename(caminho))
+
+
 def _eh_memoria(nome):
     return nome.endswith(".md") and nome != "MEMORY.md" and not nome.startswith("indice-")
 
@@ -164,7 +268,7 @@ def ler_pasta(pasta):
 
 
 def ler_indice(texto):
-    """(entradas, prosa) de um MEMORY.md ou subindice. Entrada: (arquivo, titulo, gancho)."""
+    """(entradas, prosa) de um MEMORY.md ou subíndice. Entrada: (arquivo, titulo, gancho)."""
     entradas, prosa = [], []
     for bruta in texto.splitlines():
         linha = bruta.rstrip()
@@ -180,14 +284,33 @@ def ler_indice(texto):
     return entradas, prosa
 
 
-# ---------- geracao ----------
+def _nomes_indices(pasta):
+    nomes = ["MEMORY.md"] if os.path.isfile(os.path.join(pasta, "MEMORY.md")) else []
+    nomes += sorted(n for n in os.listdir(pasta)
+                    if n.startswith("indice-") and n.endswith(".md")
+                    and os.path.isfile(os.path.join(pasta, n)))
+    return nomes
+
+
+def ler_indices(pasta):
+    """(entradas, prosa) do MEMORY.md e dos subíndices juntos. As entradas que apontam para
+    subíndice ficam de fora; a prosa vem como (arquivo_do_indice, linha)."""
+    entradas, prosa = [], []
+    for n in _nomes_indices(pasta):
+        e, p = ler_indice(_ler(os.path.join(pasta, n)))
+        entradas += [x for x in e if not x[0].startswith("indice-")]
+        prosa += [(n, l) for l in p]
+    return entradas, prosa
+
+
+# ---------- geração ----------
 
 def _linha(arquivo, titulo, gancho):
     return "- [%s](%s)%s" % (titulo, arquivo, (" — " + gancho) if gancho else "")
 
 
 def gerar_textos(pasta):
-    """Retorna (arquivos, avisos, pendentes): arquivos e {nome: texto com \\n}."""
+    """Retorna (arquivos, avisos, pendentes): arquivos é {nome: texto com \\n}."""
     memorias = ler_pasta(pasta)
     validas = [m for m in memorias if m["valido"]]
     pendentes = [m for m in memorias if not m["valido"]]
@@ -243,7 +366,7 @@ def gerar_textos(pasta):
 
 
 def conjunto_gerado(pasta):
-    """Conjunto (arquivo, titulo, gancho) de todas as memorias validas da pasta."""
+    """Conjunto (arquivo, titulo, gancho) de todas as memórias válidas da pasta."""
     return {(m["arquivo"], m["titulo"], m["gancho"]) for m in ler_pasta(pasta) if m["valido"]}
 
 
@@ -251,15 +374,49 @@ def _norm(texto):
     return texto.replace("\r\n", "\n")
 
 
+# ---------- arquivo (cópias do estado anterior) ----------
+
+def raiz_arquivo(pasta):
+    """Pasta irmã da memória onde ficam as cópias: `memory` -> `memory-arquivo`."""
+    return os.path.normpath(pasta) + "-arquivo"
+
+
+def _nome_copia(nome, k):
+    if k == 1:
+        return nome
+    base, ext = os.path.splitext(nome)
+    return "%s.%d%s" % (base, k, ext)
+
+
 def _arquivar(pasta, nomes, hoje=None):
-    """Copia os arquivos para _arquivo/AAAA-MM-DD/ sem sobrescrever copia anterior."""
-    dest = os.path.join(pasta, "_arquivo", hoje or datetime.date.today().isoformat())
+    """Copia os arquivos para memory-arquivo/AAAA-MM-DD/. Nunca sobrescreve: se a cópia do
+    dia já existe, a nova ganha contador, e só se o conteúdo difere da última cópia."""
+    dest = os.path.join(raiz_arquivo(pasta), hoje or datetime.date.today().isoformat())
     os.makedirs(dest, exist_ok=True)
     for n in nomes:
         src = os.path.join(pasta, n)
-        if os.path.isfile(src) and not os.path.exists(os.path.join(dest, n)):
-            shutil.copy2(src, os.path.join(dest, n))
+        if not os.path.isfile(src):
+            continue
+        dados = _ler_bytes(src)
+        k, ultimo = 1, None
+        while os.path.exists(os.path.join(dest, _nome_copia(n, k))):
+            ultimo = os.path.join(dest, _nome_copia(n, k))
+            k += 1
+        if ultimo and _ler_bytes(ultimo) == dados:
+            continue
+        with open(os.path.join(dest, _nome_copia(n, k)), "xb") as f:
+            f.write(dados)
     return dest
+
+
+def _marcar(pasta):
+    """Sentinela fora da pasta de memória: prova que a pasta já foi gerada."""
+    raiz = raiz_arquivo(pasta)
+    os.makedirs(raiz, exist_ok=True)
+    caminho = os.path.join(raiz, NOME_SENTINELA)
+    if not os.path.exists(caminho):
+        with open(caminho, "wb") as f:
+            f.write(b"pasta gerada por indice_memoria.py\n")
 
 
 def tem_marca(pasta):
@@ -267,11 +424,27 @@ def tem_marca(pasta):
     return os.path.isfile(caminho) and MARCA in _ler(caminho)
 
 
+def foi_marcada(pasta):
+    """True se a pasta já foi gerada: sentinela, subíndice com marca ou cópia com marca."""
+    raiz = raiz_arquivo(pasta)
+    if os.path.exists(os.path.join(raiz, NOME_SENTINELA)):
+        return True
+    for n in _nomes_indices(pasta):
+        if n != "MEMORY.md" and MARCA in _ler(os.path.join(pasta, n)):
+            return True
+    if os.path.isdir(raiz):
+        for dia in os.listdir(raiz):
+            d = os.path.join(raiz, dia)
+            if os.path.isdir(d):
+                for n in os.listdir(d):
+                    if n.startswith(("MEMORY", "indice-")) and n.endswith(".md") \
+                            and MARCA in _ler(os.path.join(d, n)):
+                        return True
+    return False
+
+
 def gravar_indices(pasta, arquivos):
-    """Grava MEMORY.md e subindices; guarda a copia dos que ja existiam; relê."""
-    existentes = [n for n in arquivos if os.path.isfile(os.path.join(pasta, n))]
-    if existentes:
-        _arquivar(pasta, existentes)
+    """Grava MEMORY.md e subíndices; guarda a cópia do que muda; relê o gravado."""
     mudou = []
     for nome, texto in arquivos.items():
         caminho = os.path.join(pasta, nome)
@@ -280,10 +453,13 @@ def gravar_indices(pasta, arquivos):
         novo = texto.replace("\n", nl)
         if atual == novo:
             continue
+        if atual is not None:
+            _arquivar(pasta, [nome])
         _gravar(caminho, novo)
         if _ler(caminho) != novo:
             raise RuntimeError("releitura de %s divergiu do gravado" % nome)
         mudou.append(nome)
+    _marcar(pasta)
     return mudou
 
 
@@ -315,36 +491,45 @@ def cmd_gerar(pasta, checar=False, seco=False, forcar=False, saida=print):
             atual = _norm(_ler(caminho)) if os.path.isfile(caminho) else None
             saida("%s: %s" % (n, "igual" if atual == t else "mudaria (%d linhas)" % len(t.splitlines())))
         return 0
-    mudou = gravar_indices(pasta, arquivos)
+    with trava(pasta):
+        arquivos, _, _ = gerar_textos(pasta)
+        mudou = gravar_indices(pasta, arquivos)
     saida("gravado: " + (", ".join(mudou) if mudou else "nada mudou"))
     return 0
 
 
-# ---------- migracao ----------
+# ---------- migração ----------
 
-def _inserir_campos(info, titulo, gancho):
-    """Texto novo do arquivo com titulo/gancho no bloco metadata; so linhas dentro dele."""
+def _inserir_campos(info, novas):
+    """Texto novo do arquivo com os campos de `novas` ({'titulo': .., 'gancho': ..}) no bloco
+    metadata. Só mexe em linhas dentro dele. Devolve None quando há o que gravar e o metadata
+    é complexo (lista, aninhamento, forma inline): esse arquivo não se reescreve."""
     texto = info["texto"]
+    meta = info.get("meta", {})
+    novas = {k: v for k, v in novas.items() if _um_espaco(meta.get(k)) != _um_espaco(v)}
+    if not novas:
+        return texto
+    if info.get("complexo"):
+        return None
     nl = _nl(texto)
     fm = list(info["fm"])
-    meta = info.get("meta", {})
     recuo = "  "
     if info["fim_meta"] is not None:
         m = re.match(r"^(\s+)\S", fm[info["fim_meta"] - 1])
         if m:
             recuo = m.group(1)
-    novas = {"titulo": _codifica(titulo), "gancho": _codifica(gancho)}
+    codificadas = {k: _codifica(v) for k, v in novas.items()}
     saida = []
     ja = set()
     for i, l in enumerate(fm):
         m = re.match(r"^(\s+)(titulo|gancho):", l) if info["fim_meta"] and 1 <= i < info["fim_meta"] else None
-        if m and m.group(2) in novas:
-            saida.append("%s%s: %s%s" % (m.group(1), m.group(2), novas[m.group(2)], nl))
+        if m and m.group(2) in codificadas:
+            saida.append("%s%s: %s%s" % (m.group(1), m.group(2), codificadas[m.group(2)], nl))
             ja.add(m.group(2))
         else:
             saida.append(l)
-    faltam = [k for k in ("titulo", "gancho") if k not in ja]
-    adicionadas = ["%s%s: %s%s" % (recuo, k, novas[k], nl) for k in faltam]
+    faltam = [k for k in ("titulo", "gancho") if k in codificadas and k not in ja]
+    adicionadas = ["%s%s: %s%s" % (recuo, k, codificadas[k], nl) for k in faltam]
     if adicionadas:
         if info["fim_meta"] is None:
             saida = saida[:-1] + ["metadata:" + nl] + adicionadas + saida[-1:]
@@ -359,17 +544,34 @@ def _inserir_campos(info, titulo, gancho):
 
 
 def cmd_migrar(pasta, seco=False, saida=print):
-    memoria_md = os.path.join(pasta, "MEMORY.md")
-    if not os.path.isfile(memoria_md):
+    if not os.path.isfile(os.path.join(pasta, "MEMORY.md")):
         saida("sem MEMORY.md: nada a migrar")
         return 2
-    antigo = _ler(memoria_md)
-    entradas_ant, prosa = ler_indice(antigo)
+    if seco:
+        return _migrar(pasta, True, saida)
+    with trava(pasta):
+        return _migrar(pasta, False, saida)
+
+
+def _migrar(pasta, seco, saida):
+    entradas_ant, prosa_ind = ler_indices(pasta)
+    prosa = [l for _, l in prosa_ind]
     memorias = {m["arquivo"]: m for m in ler_pasta(pasta)}
     listados = {a for a, _, _ in entradas_ant}
     orfas = sorted(set(memorias) - listados)
     faltantes = sorted(listados - set(memorias))
     invalidas = sorted(a for a in listados if a in memorias and not memorias[a]["valido"])
+    novos = {}
+    complexas = []
+    for arq, titulo, gancho in entradas_ant:
+        info = memorias.get(arq)
+        if not info or not info["valido"] or arq in novos:
+            continue
+        novo = _inserir_campos(info, _a_gravar(info, titulo, gancho))
+        if novo is None:
+            complexas.append(arq)
+        else:
+            novos[arq] = (info, novo, titulo, gancho)
     if prosa:
         saida("O índice tem texto que não é entrada; decida onde gravar:")
         for p in prosa:
@@ -380,28 +582,24 @@ def cmd_migrar(pasta, seco=False, saida=print):
         saida("listado sem arquivo: " + f)
     for i in invalidas:
         saida("sem frontmatter válido: " + i)
-    if prosa or orfas or faltantes or invalidas:
+    for c in complexas:
+        saida("pendência, metadata com lista, aninhamento ou forma inline, não reescrita: " + c)
+    if prosa or orfas or faltantes or invalidas or complexas:
         saida("migração parada: resolva a lista acima")
         return 3
-    novos = {}
-    for arq, titulo, gancho in entradas_ant:
-        info = memorias[arq]
-        novos[arq] = (info, _inserir_campos(info, titulo, gancho), titulo, gancho)
-    # simulacao em memoria: o conjunto gerado tem de igualar o do indice antigo
-    esperado = {(a, t, g) for a, t, g in entradas_ant}
+    # simulação em memória: o conjunto gerado tem de igualar o do índice antigo
+    esperado = {(a, _um_espaco(t), _um_espaco(g)) for a, t, g in entradas_ant}
     simulado = set()
     for arq, (info, novo, titulo, gancho) in novos.items():
-        p = partir(novo)
-        topo, meta, _ = campos(p[0])
-        simulado.add((arq, _um_espaco(meta.get("titulo")), _um_espaco(meta.get("gancho"))))
+        sim = dados_memoria(novo, arq)
+        simulado.add((arq, sim["titulo"], sim["gancho"]))
         resto_orig = "".join(info["texto"].splitlines(keepends=True)[len(info["fm"]):])
-        resto_novo = "".join(novo.splitlines(keepends=True)[len(p[0]):])
+        resto_novo = "".join(novo.splitlines(keepends=True)[len(sim["fm"]):])
         if resto_orig != resto_novo:
             saida("o corpo de %s mudaria; migração parada" % arq)
             return 4
-    esperado_norm = {(a, _um_espaco(t), _um_espaco(g)) for a, t, g in esperado}
-    if simulado != esperado_norm:
-        for x in sorted(esperado_norm ^ simulado):
+    if simulado != esperado:
+        for x in sorted(esperado ^ simulado):
             saida("diferença: %r" % (x,))
         saida("o conjunto gerado difere do índice antigo; migração parada")
         return 5
@@ -410,7 +608,7 @@ def cmd_migrar(pasta, seco=False, saida=print):
           (len(entradas_ant), len(mudariam)))
     if seco:
         return 0
-    _arquivar(pasta, ["MEMORY.md"] + mudariam)
+    _arquivar(pasta, mudariam)
     for arq in mudariam:
         caminho = os.path.join(pasta, arq)
         info, novo, titulo, gancho = novos[arq]
@@ -421,15 +619,25 @@ def cmd_migrar(pasta, seco=False, saida=print):
             _gravar(caminho, info["texto"])
             saida("releitura de %s divergiu; restaurado do original e parado" % arq)
             return 6
-    if conjunto_gerado(pasta) != esperado_norm:
+    if conjunto_gerado(pasta) != esperado:
         saida("conjunto final difere do índice antigo; MEMORY.md não foi trocado")
         return 7
     arquivos, avisos, _ = gerar_textos(pasta)
     for a in avisos:
         saida("aviso: " + a)
     mudou = gravar_indices(pasta, arquivos)
-    saida("migrado: %d arquivos; índice gravado (%s)" % (len(mudariam), ", ".join(mudou)))
+    saida("migrado: %d arquivos; índice gravado (%s)" % (len(mudariam), ", ".join(mudou) or "nada mudou"))
     return 0
+
+
+def _a_gravar(info, titulo, gancho):
+    """Só os campos em que a linha do índice difere do que sairia dos campos atuais."""
+    novas = {}
+    if _um_espaco(titulo) and _um_espaco(titulo) != info["titulo"]:
+        novas["titulo"] = titulo
+    if _um_espaco(gancho) and _um_espaco(gancho) != info["gancho"]:
+        novas["gancho"] = gancho
+    return novas
 
 
 # ---------- hook ----------
@@ -439,11 +647,18 @@ def _caminho_memoria(caminho):
     return c if RE_PASTA_MEMORIA.search(c) else None
 
 
-def _absorver(pasta, arquivo_indice):
-    """Leva titulo/gancho de linhas de um indice editado a mao para o frontmatter.
-    Retorna (prosa, absorvidos)."""
-    entradas, prosa = ler_indice(_ler(os.path.join(pasta, arquivo_indice)))
-    absorvidos = []
+def _absorver(pasta, arquivo_indice, entradas_todas):
+    """Leva titulo/gancho de linhas de um índice editado à mão para o frontmatter, só onde a
+    linha difere da que sairia dos campos atuais e o campo não existe no arquivo.
+
+    Retorna um dicionário: absorvidos [(arq, campos)], revertidos [(arq, campos)] (o arquivo
+    manda), voltam [arq] (linha apagada à mão), complexos [arq] (metadata não reescrito)."""
+    entradas, _ = ler_indice(_ler(os.path.join(pasta, arquivo_indice)))
+    r = {"absorvidos": [], "revertidos": [], "voltam": [], "complexos": []}
+    listados = {a for a, _, _ in entradas_todas}
+    for m in ler_pasta(pasta):
+        if m["valido"] and m["arquivo"] not in listados:
+            r["voltam"].append(m["arquivo"])
     for arq, titulo, gancho in entradas:
         if arq.startswith("indice-") or "/" in arq or not _eh_memoria(arq):
             continue
@@ -451,58 +666,117 @@ def _absorver(pasta, arquivo_indice):
         if not os.path.isfile(caminho):
             continue
         info = ler_memoria(caminho)
-        if not info["valido"] or (info["tem_titulo"] and info["tem_gancho"]):
+        if not info["valido"]:
             continue
-        t = titulo if not info["tem_titulo"] else info["titulo"]
-        g = gancho if not info["tem_gancho"] else info["gancho"]
-        novo = _inserir_campos(info, t, g)
+        novas, revert = {}, []
+        for campo, mao, tem in (("titulo", titulo, info["tem_titulo"]),
+                                ("gancho", gancho, info["tem_gancho"])):
+            if _um_espaco(mao) == info[campo]:
+                continue
+            if tem or not _um_espaco(mao):
+                revert.append(campo)
+            else:
+                novas[campo] = mao
+        if revert:
+            r["revertidos"].append((arq, revert))
+        if not novas:
+            continue
+        novo = _inserir_campos(info, novas)
+        if novo is None:
+            r["complexos"].append(arq)
+            continue
         if novo != info["texto"]:
             _arquivar(pasta, [arq])
             _gravar(caminho, novo)
-            absorvidos.append(arq)
-    return prosa, absorvidos
+            r["absorvidos"].append((arq, sorted(novas)))
+    return r
 
 
-def processa_hook(payload):
-    """Retorna o dicionario a imprimir (ou None). Nunca levanta para o chamador."""
-    entrada = payload.get("tool_input") or {}
-    caminho = entrada.get("file_path") or entrada.get("path") or ""
-    c = _caminho_memoria(caminho)
-    if not c or "/_arquivo/" in c:
-        return None
-    pasta = os.path.dirname(caminho)
-    nome = os.path.basename(caminho)
-    if not nome.endswith(".md") or not tem_marca(pasta):
-        return None
-    era_listado = set()
-    indice_ant = _ler(os.path.join(pasta, "MEMORY.md"))
-    era_listado = {a for a, _, _ in ler_ant(indice_ant, pasta)}
-    ehindice = nome == "MEMORY.md" or nome.startswith("indice-")
-    absorvidos = []
-    if ehindice and os.path.isfile(caminho):
-        prosa, absorvidos = _absorver(pasta, nome)
-        if prosa:
-            return {"decision": "block", "reason": (
-                "O MEMORY.md é gerado dos arquivos de memória e não aceita texto solto: "
-                "%d linha(s) não são entradas (ex.: %r). Grave esse conteúdo no arquivo "
-                "de memória certo (ou em um novo, com frontmatter), com `metadata.titulo` "
-                "e `metadata.gancho`, e deixe o índice a cargo do gerador. Nada foi "
-                "sobrescrito." % (len(prosa), prosa[0][:80]))}
-    arquivos, _, _ = gerar_textos(pasta)
-    gravar_indices(pasta, arquivos)
-    msgs = []
-    if absorvidos:
-        msgs.append("Índice regenerado; titulo/gancho absorvidos de: " + ", ".join(absorvidos) + ".")
-    if _eh_memoria(nome) and nome not in era_listado:
-        msgs.append(DICA_DURABILIDADE)
+def _bloqueio(texto):
+    return {"decision": "block", "reason": texto}
+
+
+def _contexto(msgs):
     if not msgs:
         return None
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                    "additionalContext": " ".join(msgs)}}
 
 
+def _reverte_texto(lista, o_que):
+    return "; ".join("%s (%s)" % (a, ", ".join(c)) for a, c in lista) + o_que
+
+
+def processa_hook(payload):
+    """Retorna o dicionário a imprimir (ou None). O chamador (cmd_hook) engole exceções."""
+    entrada = payload.get("tool_input") or {}
+    caminho = entrada.get("file_path") or entrada.get("path") or ""
+    if not _caminho_memoria(caminho):
+        return None
+    pasta = os.path.dirname(caminho)
+    nome = os.path.basename(caminho)
+    if not nome.endswith(".md") or not os.path.isdir(pasta):
+        return None
+    if not tem_marca(pasta):
+        if foi_marcada(pasta):
+            return _bloqueio(
+                "Esta pasta de memória já foi gerada por indice_memoria.py, mas o MEMORY.md "
+                "está sem a linha da marca (ou sumiu), e o hook não a regenerou. Nada foi "
+                "gravado. Restaure o MEMORY.md a partir da cópia mais recente em %s/<data>/ "
+                "(ou rode `indice_memoria.py gerar <pasta> --forcar`, que guarda cópia), e "
+                "não escreva o índice à mão." % os.path.basename(raiz_arquivo(pasta)))
+        return None
+    with trava(pasta):
+        return _processa(pasta, nome, caminho)
+
+
+def _processa(pasta, nome, caminho):
+    entradas_todas, prosa = ler_indices(pasta)
+    if prosa:
+        arq, linha = prosa[0]
+        dica = ""
+        if RE_QUASE_ENTRADA.match(linha.strip()):
+            dica = (" A linha %r parece uma entrada, mas o separador entre o link e o gancho "
+                    "é o travessão ( — ), com espaço dos dois lados." % linha[:80])
+        return _bloqueio(
+            "O MEMORY.md é gerado dos arquivos de memória e não aceita texto solto: "
+            "%d linha(s) em %s não são entradas (ex.: %r). A entrada tem o formato `%s`. "
+            "Grave esse conteúdo no arquivo de memória certo (ou em um novo, com frontmatter), "
+            "com `metadata.titulo` e `metadata.gancho`, e apague a linha solta do índice. "
+            "Nada foi gravado: o índice e as memórias ficaram como estavam, e o índice só é "
+            "regenerado depois que a prosa sair.%s" % (len(prosa), arq, linha[:80], FORMATO_ENTRADA, dica))
+    era_listado = {a for a, _, _ in entradas_todas}
+    ehindice = nome == "MEMORY.md" or nome.startswith("indice-")
+    rel = {"absorvidos": [], "revertidos": [], "voltam": [], "complexos": []}
+    if ehindice and os.path.isfile(caminho):
+        rel = _absorver(pasta, nome, entradas_todas)
+    arquivos, avisos, _ = gerar_textos(pasta)
+    gravar_indices(pasta, arquivos)
+    msgs = []
+    if rel["absorvidos"]:
+        msgs.append("Índice regenerado. Absorvido da linha à mão para o frontmatter: " +
+                    _reverte_texto(rel["absorvidos"], "."))
+    if rel["revertidos"]:
+        msgs.append("Revertido no índice, porque o arquivo de memória manda: " +
+                    _reverte_texto(rel["revertidos"], "") +
+                    ". Para mudar título ou gancho, edite `metadata.titulo` ou `metadata.gancho` no arquivo.")
+    if rel["voltam"]:
+        msgs.append("A linha apagada à mão volta no índice regenerado: " + ", ".join(rel["voltam"]) +
+                    ". Para tirar uma entrada, apague ou arquive a própria memória.")
+    if rel["complexos"]:
+        msgs.append("Pendência: metadata com lista, aninhamento ou forma inline, que o gerador não "
+                    "reescreve: " + ", ".join(rel["complexos"]) +
+                    ". Grave `titulo` e `gancho` à mão nesses arquivos.")
+    relevantes = [a for a in avisos if ehindice or a.startswith(nome + ":") or a.startswith("MEMORY.md:")]
+    if relevantes:
+        msgs.append("Avisos: " + "; ".join(relevantes) + ".")
+    if _eh_memoria(nome) and nome not in era_listado:
+        msgs.append(DICA_DURABILIDADE)
+    return _contexto(msgs)
+
+
 def ler_ant(indice_texto, pasta):
-    """Entradas do MEMORY.md e dos subindices ja gravados (para saber o que era conhecido)."""
+    """Entradas do MEMORY.md dado e dos subíndices já gravados."""
     entradas, _ = ler_indice(indice_texto)
     for n in os.listdir(pasta):
         if n.startswith("indice-") and n.endswith(".md"):
@@ -512,14 +786,20 @@ def ler_ant(indice_texto, pasta):
 
 
 def cmd_hook():
+    """Lê o JSON do stdin em UTF-8 e escreve a saída em UTF-8, sem depender de PYTHONUTF8 nem
+    de PYTHONIOENCODING. Qualquer falha vira aviso no stderr e saída 0: o hook não derruba a sessão."""
     try:
-        payload = json.loads(sys.stdin.read() or "{}")
+        bruto = sys.stdin.buffer.read().decode("utf-8-sig")
+        payload = json.loads(bruto or "{}")
         saida = processa_hook(payload)
-    except Exception as exc:  # o hook nunca derruba a sessao
-        sys.stderr.write("indice_memoria: %s\n" % exc)
-        return 0
-    if saida:
-        sys.stdout.write(json.dumps(saida, ensure_ascii=False))
+        if saida:
+            sys.stdout.buffer.write(json.dumps(saida, ensure_ascii=False).encode("utf-8"))
+            sys.stdout.buffer.flush()
+    except Exception as exc:
+        try:
+            sys.stderr.write("indice_memoria: %s\n" % exc)
+        except Exception:
+            pass
     return 0
 
 

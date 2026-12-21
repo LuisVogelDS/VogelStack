@@ -4,6 +4,10 @@
 
 Sai sem efeito quando o caminho nao esta em .claude/projects/*/memory/ ou quando a
 pasta nao tem a marca do gerador. A logica mora em ferramentas/memoria/indice_memoria.py.
+
+Desligado em hooks/hooks.json ate a revisao dos achados. Para ligar, o bloco e um PostToolUse
+com matcher "Write|Edit", command `python "${CLAUDE_PLUGIN_ROOT}/hooks/memoria-indice.py"` e
+timeout 15, sem statusMessage (sem `if` por caminho, a mensagem apareceria em todo Write).
 """
 import os
 import sys
