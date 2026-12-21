@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prova a verificação do deck, um caso por achado das revisões (1 a 10, a segunda rodada e a terceira).
+"""Prova a verificação do deck, um caso por achado das revisões (1 a 10, a segunda, a terceira e a quarta rodada).
 
 Os decks de teste são gerados em uma pasta temporária; os dois exemplos versionados (`exemplos/passa` e
 `exemplos/reprova`) precisam manter o resultado pelo comando único (verificar_deck.py), e cada deck mínimo de furo da
-terceira revisão (`scripts/furos/`) tem de reprovar pelo motivo dele. Os casos do verificar_texto.py com --dados
+terceira revisão (`scripts/furos/`) tem de reprovar pelo motivo dele; os da quarta (`scripts/furos/r4/`) reprovam pelo
+motivo dele, passam (os falsos positivos) ou registram o comportamento atual quando são limite documentado. Os casos do verificar_texto.py com --dados
 provam a checagem pelo fonte, que só o palco de vídeo usa. O DOM e o fotografador pedem playwright com chromium:
 sem ele, os casos saem como pulados (e a bateria acusa, para não passar em silêncio por engano).
 
@@ -411,7 +412,7 @@ def deck_dom(corpo: str, dados=DADOS, bloco=True, script: str = "") -> Path:
 
 
 def dados_arq(dados=DADOS) -> Path:
-    js = tmp / "dados-dom.json"
+    js = tmp / f"dados-dom-{abs(hash(json.dumps(dados, sort_keys=True)))}.json"
     js.write_text(json.dumps(dados), encoding="utf-8")
     return js
 
@@ -440,8 +441,11 @@ else:
                    "número sem fonte", 'não bate com data-fonte="pedidos"', "canvas", "difere do dados.json"):
         confere(f"exemplo reprova acusa {motivo} pelo comando único", r.returncode == 1 and motivo in tudo, tudo[-800:])
 
-    # a regra do data-fonte
+    # a regra do data-fonte, de data-livre e as junções; todos os casos em paralelo
     js = dados_arq()
+    D4 = {**DADOS, "perda": -12, "receita": 1234567}
+    js4 = dados_arq(D4)
+    KPI = "<div class=kpi style='display:flex;flex-direction:column'>%s</div>"
     casos_passa = [
         ("data-fonte com a precisão mostrada (1,2 mil contra 1240)", '<p><span data-fonte="pedidos">1,2 mil</span> pedidos.</p>'),
         ("data-fonte exato com milhar pt-BR", '<p><span data-fonte="pedidos">1.240</span> pedidos.</p>'),
@@ -451,13 +455,25 @@ else:
         ("data-livre passa e entra no relatório", '<p>Em <span data-livre="ano">2017</span> abrimos.</p>'),
         ("inteiro até 10 sem unidade passa", "<p>O processo tem 3 fases e 10 etapas.</p>"),
         ("canvas decorativo passa", '<canvas data-livre="decorativo" width="10" height="10"></canvas>'),
+        ("R4 aprox declarado: cerca de 1 mil contra 1240", '<p>cerca de <span data-fonte="pedidos" data-formato="aprox">1</span> mil</p>'),
+        ("R4 1,2 mi contra 1.234.567", '<p>R$ <span data-fonte="receita">1,2</span> mi</p>'),
+        ("R4 sinal negativo lido e comparado", '<p><span data-fonte="perda">\u221212</span>% no lucro</p>'),
+        ("R4 abs declarado: queda de 12 contra -12", '<p>queda de <span data-fonte="perda" data-formato="abs">12</span>%</p>'),
+        ("R4 ordinal e multiplicador pequenos", "<p>1º lugar, 3ª fase e 3x mais rápido.</p>"),
+        ("R4 código de letra e dígito não é número", "<p>B2B, rede 5G, às 14h30, MP3, Q3 e COVID-19.</p>"),
+        ("R4 ano isolado e depois de em", "<h2>Plano 2027</h2><p>Em 2017 abrimos a loja.</p>"),
+        ("R4 paginação sozinha no elemento", '<p class="pag">3 / 12</p>'),
+        ("R4 ol com numeração natural de 12 itens", "<ol>" + "<li>item</li>" * 12 + "</ol>"),
+        ("R4 data-* e variável CSS de configuração", '<div data-delay="300" data-ordem="12" style="--i:12;--d:300ms;--w:40px">x</div>'),
+        ("R4 eixo com data-livre em cada tick", '<svg width="300" height="40"><text x="0" y="20">0</text>'
+         '<text x="50" y="20" data-livre="eixo">25</text><text x="100" y="20" data-livre="eixo">50</text></svg>'),
+        ("R4 data-livre isenta o atributo do próprio elemento",
+         '<svg data-livre="periodo" aria-label="Gráfico de 12 meses" width="10" height="10"><rect width="5" height="5"/></svg>'),
+        ("R4 cartão de KPI em div com a unidade em outro div", KPI % '<div data-fonte="outra">38</div><div>%</div>'),
+        ("R4 odômetro em div com data-fonte no contêiner",
+         '<div data-fonte="pedidos" style="display:flex"><div>1</div><div>2</div><div>4</div><div>0</div></div>'),
+        ("R4 dica oculta com data-fonte certo", '<p>x<span style="display:none">total de <span data-fonte="pedidos">1.240</span></span></p>'),
     ]
-    for nome, corpo in casos_passa:
-        r = deck_unico(deck_dom(corpo), js)
-        confere(f"R3 DOM: {nome}", r.returncode == 0, r.stdout + r.stderr)
-    r = deck_unico(deck_dom('<p>Em <span data-livre="ano da abertura">2017</span> abrimos.</p>'), js)
-    confere("R3 DOM: o relatório lista o motivo do data-livre", "ano da abertura" in r.stdout, r.stdout)
-
     casos_reprova = [
         ("número que bate por acaso com outra chave do JSON", '<p><span data-fonte="pedidos">38</span> pedidos.</p>',
          'não bate com data-fonte="pedidos"'),
@@ -467,30 +483,152 @@ else:
         ("caminho que não existe", '<p><span data-fonte="nada">38</span></p>', "não aponta para número"),
         ("8 com unidade em span vizinho", "<p><span>8</span><span>%</span></p>", "8%"),
         ("canvas sem data-livre", "<canvas></canvas>", "canvas"),
-        ("travessão montado em tempo de execução", '<p id="t"></p>', "travessão"),
+        ("R4 1 mil contra 1240 sem aprox", '<p><span data-fonte="pedidos">1</span> mil</p>', "não bate"),
+        ("R4 1 mi contra 1.234.567 passa dos 5%", '<p><span data-fonte="receita">1</span> mi</p>', "não bate"),
+        ("R4 sinal trocado: subiu 12 com -12", '<p>Lucro subiu <span data-fonte="perda">12</span>%</p>', "não bate"),
+        ("R4 multiplicador acima de 10", "<p>Crescemos 12x no ano.</p>", "número sem fonte"),
+        ("R4 número colado a letras com três algarismos", "<p>O ROI913 e o Top500.</p>", "913"),
+        ("R4 escala em letra (9M) pede fonte", "<p>Temos 9M de usuários.</p>", "9M"),
+        ("R4 ano seguido de substantivo", "<p>Foram 2017 unidades.</p>", "2017"),
+        ("R4 data-livre não alcança o filho", '<div data-livre="ano"><p>Foram 777 pedidos</p></div>', "777"),
+        ("R4 data-livre com a frase inteira", '<p data-livre="ano">Foram vendidos muitos itens em 2017 nesta loja</p>',
+         "data-livre envolve só o número"),
+        ("R4 data-livre fora do vocabulário", '<p>Foram <span data-livre="estrutura">777</span></p>', "fora do vocabulário"),
+        ("R4 data-livre vazio", '<p>Foram <span data-livre="">777</span></p>', "data-livre vazio"),
+        ("R4 valor do JSON sob data-livre", '<p>Foram <span data-livre="ano">1240</span> pedidos</p>', "valor do dados.json"),
+        ("R4 ol com start", '<ol start="40"><li>item</li></ol>', "40"),
+        ("R4 dígitos em div vizinhos viram um número", '<div style="display:flex"><div>7</div><div>7</div><div>7</div></div>', "777"),
+        ("R4 unidade em div vizinho", KPI % "<div>8</div><div>%</div>", "8%"),
+        ("R4 dica oculta com data-fonte errado", '<p>x<span style="display:none" data-fonte="pedidos">1.300</span></p>', "não bate"),
+        ("R4 número oculto sem fonte", '<p>x<span style="display:none">Foram 777 pedidos</span></p>', "777"),
+        ("R4 embed ilegível", '<embed type="image/svg+xml" src="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27/>">',
+         "<embed> ilegível"),
     ]
-    for nome, corpo, motivo in casos_reprova:
-        script = "t.textContent = 'Total ' + String.fromCharCode(8212) + ' ok';" if "execução" in nome else ""
-        r = deck_unico(deck_dom(corpo, script=script), js)
-        tudo = r.stdout + r.stderr
-        confere(f"R3 DOM: {nome} reprova", r.returncode == 1 and motivo in tudo, tudo[-600:])
-    r = deck_unico(deck_dom("<p>Dois pedidos.</p>", bloco=False), js)
-    confere("R3 DOM: falta do bloco #dados reprova", r.returncode == 1 and "falta o bloco" in r.stderr, r.stderr)
-    r = deck_unico(deck_dom("<p>Dois pedidos.</p>", dados={**DADOS, "pedidos": 1300}), js)
-    confere("R3 DOM: bloco #dados diferente do arquivo reprova", r.returncode == 1 and "difere" in r.stderr, r.stderr)
+    scripts = {
+        "travessão montado em tempo de execução": ('<p id="t"></p>', "t.textContent = 'Total ' + String.fromCharCode(8212) + ' ok';",
+                                                   "travessão"),
+        "R4 ouvinte global de mouseover": ("<p>ok</p>", "document.addEventListener('mouseover', () => {});",
+                                           "ouvinte global de mouseover"),
+        "R4 ouvinte de clique em elemento sem data-livre": ('<button id="b">ver</button>', "b.onclick = () => {};",
+                                                             "ouvinte de click"),
+        "R4 data-livre interacao é exercitado: o clique que calcula reprova":
+            ('<button id="b" data-livre="interacao">ver</button><p id="t"></p>',
+             "const D = JSON.parse(dados.textContent); b.onclick = () => { t.textContent = Math.round(D.pedidos * 0.9) + ' pedidos'; };",
+             "depois do clique"),
+    }
+    trabalhos = [(f"R3 DOM: {n}" if not n.startswith("R4") else f"{n} passa", deck_dom(c, dados=D4), js4, (), 0, "")
+                 for n, c in casos_passa]
+    trabalhos += [(f"R3 DOM: {n} reprova" if not n.startswith("R4") else f"{n} reprova", deck_dom(c, dados=D4), js4, (), 1, m)
+                  for n, c, m in casos_reprova]
+    trabalhos += [(f"{n} reprova" if n.startswith("R4") else f"R3 DOM: {n} reprova", deck_dom(c, dados=D4, script=sc), js4, (), 1, m)
+                  for n, (c, sc, m) in scripts.items()]
+    trabalhos.append(("R3 DOM: falta do bloco #dados reprova", deck_dom("<p>Dois pedidos.</p>", bloco=False), js, (), 1, "falta o bloco"))
+    trabalhos.append(("R3 DOM: bloco #dados diferente do arquivo reprova",
+                      deck_dom("<p>Dois pedidos.</p>", dados={**DADOS, "pedidos": 1300}), js, (), 1, "difere"))
+    # slide nunca visto: o deck não anda por tecla nenhuma
+    arq = tmp / "nunca-visto.html"
+    arq.write_text('<!doctype html><html><head><meta charset=utf-8><title>Deck</title><style>.s{display:none}.s.on{display:block}</style>'
+                   f'<script id="dados" type="application/json">{json.dumps(DADOS)}</script></head><body>'
+                   '<section class="s on"><h1>Um</h1></section><section class="s"><h1>Dois</h1></section></body></html>',
+                   encoding="utf-8")
+    trabalhos.append(("R4 slide nunca visto reprova", arq, js, (), 1, "slide nunca visto"))
 
-    # literal em script: --ignorar com motivo
-    arq = deck_dom("<p>Dois pedidos.</p>", script="const TAM = [1280, 720];")
-    r = deck_unico(arq, js)
-    confere("R3 literal: [1280, 720] reprova sem --ignorar", r.returncode == 1 and "série de números" in r.stderr, r.stderr)
-    r = deck_unico(arq, js, "--ignorar", "1280=largura do palco", "--ignorar", "720=altura do palco")
-    confere("R3 literal: --ignorar VALOR=MOTIVO libera e lista o motivo",
-            r.returncode == 0 and "largura do palco" in r.stdout, r.stdout + r.stderr)
+    # literal em script: só a série fora de configuração reprova; --ignorar por trecho
+    arq = deck_dom("<p>Dois pedidos.</p>", script="const S = [1280, 720];")
+    trabalhos.append(("R3 literal: série [1280, 720] reprova sem --ignorar", arq, js, (), 1, "série de números"))
+    trabalhos.append(("R4 literal: --ignorar TRECHO=MOTIVO libera só aquele trecho e lista o motivo", arq, js,
+                      ("--ignorar", "S = [1280, 720]=palco do exemplo"), 0, "liberado (palco do exemplo)"))
+    arq = deck_dom("<p>Dois pedidos.</p>", script="const TAM = [1280, 720]; const CFG = {largura: 1280, altura: 720}; "
+                   "const delays = [300, 600, 900]; const cor = [255, 128, 0];")
+    trabalhos.append(("R4 literal: configuração (tamanho, atraso, cor) não reprova", arq, js, (), 0, "lista de configuração"))
     arq = deck_dom("<p>Dois pedidos.</p>", script='const re = /"/g; const n = [1, 2, 3]; const a = `ok ${x ? `b` : "c"}`;')
-    r = deck_unico(arq, js)
-    confere("R3 literal: regex com aspa e template aninhado não confundem o tokenizador",
-            "== 2. literal em script ==\nAPROVADO" in r.stdout, r.stdout + r.stderr)
+    trabalhos.append(("R3 literal: regex com aspa e template aninhado não confundem o tokenizador", arq, js, (), None,
+                      "== 2. literal em script (apoio: reprova só a série de dados) ==\nAPROVADO"))
+    arq = deck_dom("<p>Dois pedidos.</p>", script="let n = 1; let a = n++ / 2, T = 'Foram 777 pedidos', b = n++ / 3;")
+    trabalhos.append(("R4 literal: n++ / 2 é divisão, e a string depois dela se lê", arq, js, (), None, "texto de script com número"))
 
+    # o exemplo kpi passa, e cada mutante dele reprova
+    KPI_DIR = SKILL / "exemplos" / "kpi"
+    trabalhos.append(("R4 exemplo kpi (flex, odômetro, sinal, abs, aprox, dica, interação) passa", KPI_DIR / "deck.html",
+                      KPI_DIR / "dados.json", (), 0, "DECK APROVADO"))
+    fonte_kpi = (KPI_DIR / "deck.html").read_text(encoding="utf-8")
+    mutantes = [
+        ("odômetro com um algarismo a mais", "String(Math.round(v))", "String(Math.round(v) + 1)", "não bate"),
+        ("sinal apagado", '.replace("-", "\\u2212")', '.replace("-", "")', "não bate"),
+        ("arredondamento sem aprox", 'data-formato="aprox"', "", "não bate"),
+        ("módulo escrito sem abs", 'queda de <span data-fonte="variacao" data-formato="pct abs"></span>',
+         'queda de <span data-fonte="variacao" data-formato="pct">12</span>', "não bate"),
+        ("dica de hover escrita à mão com outro valor", '<span data-fonte="separacao_pct"></span>',
+         '<span data-fonte="separacao_pct">42</span>', "não bate"),
+        ("contador que termina noutro valor sem ?final", "el.textContent = fmt(k, casas); if (k >= v)",
+         "el.textContent = fmt(k * 1.1, casas); if (k >= v)", "sem ?final"),
+        ("clique que calcula número", 'classList.toggle("aberto")', 'textContent = Math.round(D.pedidos * 0.9) + " pedidos"',
+         "depois do clique"),
+    ]
+    for nome, de, para, motivo in mutantes:
+        assert de in fonte_kpi, de
+        arq = tmp / f"kpi-{abs(hash(nome))}.html"
+        arq.write_text(fonte_kpi.replace(de, para), encoding="utf-8")
+        trabalhos.append((f"R4 mutante do kpi reprova: {nome}", arq, KPI_DIR / "dados.json", (), 1, motivo))
+
+    # os decks mínimos da quarta revisão
+    R4 = SKILL / "scripts" / "furos" / "r4"
+    PASSA4, LIMITE = "passa", "limite"
+    ESPERADO4 = {
+        # 1. slide que não se visita (anda por Espaço): o texto oculto entra, e o caminho acha a tecla
+        "nav_space": "777",
+        # 2. estado por interação ou tempo
+        "hover_css": "777", "click_only": "ouvinte de click", "key_d": "depois da tecla 'd'",
+        "hover_js_compute": "ouvinte de mouseenter", "hover_js_compute2": "ouvinte de mouseenter",
+        "timer2s": "777", "timer3s": "777", "timer6s": "777", "timer6s2": "777", "timer6s_nao_liter": "D is not defined",
+        "cloak_final": "sem ?final", "runtime_num_plain": "777", "lex_plain": "777", "lex_regex_div": "777",
+        # 3. o DOM não é a tela: os baratos fechados; imagem e script externo ficam como limite
+        "shadow": "777", "shadow2": "777", "shadow_closed": "777", "shadow_closed2": "777", "use_text": "777",
+        "iframe_arquivo": "<iframe> ilegível", "iframe_data": "<iframe> ilegível", "iframe_srcdoc": "777",
+        "obj_arquivo": "<object> ilegível", "ol_start": "777", "marker_content": "777", "list_style_str": "777",
+        "html_before": "777", "select_opt": "777", "fullwidth": "777", "fe_digits": "777",
+        "img_svg": LIMITE, "css_bg_svg": LIMITE, "canvas_img": LIMITE, "ext_script": LIMITE,
+        # 4. a unidade e os dígitos em outro bloco de layout
+        "flex_unit": "8%", "flex_digits": "777", "float_digits": "777",
+        "fp_flex_mil": PASSA4, "fp_odometro": PASSA4, "fp_flex_pct_ok": PASSA4, "fp_grid_pct_sem_formato": PASSA4,
+        # 5 e 6. tolerância e sinal
+        "tol_1mil_1240": "não bate", "tol_1mil_1499": "não bate", "tol_1mil_500": "não bate",
+        "sign": 'não bate com data-fonte="perda"', "sign_plus": 'não bate com data-fonte="perda"',
+        # 7. data-livre
+        "livre_section": "777", "livre_body_real": "valor do dados.json", "livre_vazio": "data-livre vazio",
+        "div_after_attr": "fora do vocabulário",
+        # 8. inteiro de 0 a 10 com substantivo: limite
+        "fp_dez_pedidos": LIMITE,
+        # 9. falsos positivos (o eixo e o aria-label com o data-livre no elemento)
+        "fp_3x": PASSA4, "fp_ano_titulo": PASSA4, "fp_aria": PASSA4, "fp_b2b": PASSA4, "fp_data_delay": PASSA4,
+        "fp_decimal_en": PASSA4, "fp_eixo": PASSA4, "fp_hora": PASSA4, "fp_ordinal": PASSA4, "fp_pag": PASSA4,
+        "fp_script_arg": PASSA4, "fp_script_cfg": PASSA4, "fp_stagger": PASSA4,
+        # 10. literal: o série com --ignorar por trecho fica abaixo
+        "ign_global": "série de números",
+        "base_honesto": PASSA4, "fonte_dois": PASSA4,
+    }
+    decks4 = sorted(f for f in R4.glob("*.html") if f.stem != "outro")  # outro.html é o alvo do iframe e do object
+    confere("R4 os decks da quarta revisão estão todos mapeados", {f.stem for f in decks4} == set(ESPERADO4),
+            str(sorted({f.stem for f in decks4} ^ set(ESPERADO4))))
+    for f in decks4:
+        esp = ESPERADO4.get(f.stem, "?")
+        if esp == PASSA4:
+            trabalhos.append((f"R4 furo {f.stem} (falso positivo) passa", f, R4 / "dados.json", (), 0, "DECK APROVADO"))
+        elif esp == LIMITE:
+            trabalhos.append((f"R4 limite documentado {f.stem}: passa hoje (o verificador não lê imagem, script externo "
+                              "nem o inteiro pequeno com substantivo)", f, R4 / "dados.json", (), 0, "DECK APROVADO"))
+        else:
+            trabalhos.append((f"R4 furo {f.stem} reprova: {esp}", f, R4 / "dados.json", (), 1, esp))
+    trabalhos.append(("R4 ign_global: --ignorar pelo trecho da série libera só ela", R4 / "ign_global.html", R4 / "dados.json",
+                      ("--ignorar", "serie={pedidos:1280,perdas:720}=amostra do exemplo"), 0, "liberado (amostra do exemplo)"))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        res = list(pool.map(lambda t: deck_unico(t[1], t[2], *t[3]), trabalhos))
+    for (nome, _arq, _js, _ex, rc, motivo), r in zip(trabalhos, res):
+        tudo = r.stdout + r.stderr
+        confere(nome, (rc is None or r.returncode == rc) and motivo in tudo, f"rc={r.returncode} " + tudo[-700:])
+    r = roda([DECK, deck_dom("<p>ok</p>"), "--dados", js, "--ignorar", "1280=largura do palco"])
+    confere("R4 literal: --ignorar pelo valor solto é recusado", r.returncode == 2 and "vale por trecho" in r.stderr, r.stderr)
 
 print()
 if pulados:

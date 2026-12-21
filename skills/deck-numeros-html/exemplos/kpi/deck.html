@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Deck de cartões</title>
+<!-- Exemplo anotado dos padrões que o verificador aceita: cartão de KPI em flex com a unidade em outro elemento,
+     odômetro com um algarismo por span, sinal negativo, módulo declarado, arredondamento declarado, dica de hover
+     com data-fonte, botão com data-livre="interacao" que só mostra o que já está no DOM, contador que termina no
+     valor da fonte e paginação. -->
+<script id="dados" type="application/json">{"medido_em": "2026-03-31", "pedidos": 1240, "taxa": 0.38, "receita": 1234567, "variacao": -0.12, "clientes": 847, "separacao_pct": 38}</script>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  .s { display: none; padding: 40px; } .s.on { display: block; }
+  .cartoes { display: flex; gap: 24px; }
+  .kpi { display: flex; flex-direction: column; border: 1px solid #ccc; padding: 16px; }
+  .valor { display: flex; font-size: 40px; }
+  .odo { display: flex; gap: 2px; } .odo span { border: 1px solid #999; padding: 0 4px; }
+  .dica { position: relative; } .dica .balao { display: none; position: absolute; }
+  .dica:hover .balao { display: block; }
+  .painel { display: none; } .painel.aberto { display: block; }
+  .pag { position: absolute; right: 24px; bottom: 16px; }
+</style>
+</head>
+<body>
+<section class="s on" data-slide="1">
+  <h1>Plano 2027: o atraso em números</h1>
+  <div class="cartoes">
+    <div class="kpi">
+      <div class="valor"><span class="conta" data-fonte="pedidos"></span></div>
+      <div>pedidos medidos até <span data-livre="data">31/03/2026</span></div>
+    </div>
+    <div class="kpi">
+      <div class="valor"><span data-fonte="taxa" data-formato="pct"></span><span>%</span></div>
+      <div>chegaram atrasados</div>
+    </div>
+    <div class="kpi">
+      <div class="valor"><span>R$</span><span class="mi" data-fonte="receita" data-casas="1"></span><span>mi</span></div>
+      <div>de receita no trimestre</div>
+      <div>cerca de <span data-fonte="pedidos" data-formato="aprox">1</span> <span>mil</span> pedidos por mês</div>
+    </div>
+    <div class="kpi">
+      <div class="valor"><span data-fonte="variacao" data-formato="pct"></span><span>%</span></div>
+      <div>queda de <span data-fonte="variacao" data-formato="pct abs"></span>% no prazo cumprido</div>
+    </div>
+    <div class="kpi">
+      <div class="valor odo" data-fonte="clientes"></div>
+      <div>clientes afetados</div>
+    </div>
+  </div>
+  <p class="pag">1 / 2</p>
+</section>
+<section class="s" data-slide="2">
+  <h1>Onde o atraso nasce</h1>
+  <p class="dica">A separação pesa mais
+    <span class="balao">Separação: <span data-fonte="separacao_pct"></span>% dos atrasos</span></p>
+  <button id="abrir" data-livre="interacao">Ver o detalhe</button>
+  <div class="painel" id="painel">Medido em <span data-fonte="pedidos"></span> pedidos.</div>
+  <p class="pag">2 / 2</p>
+</section>
+<script>
+const D = JSON.parse(document.getElementById("dados").textContent);
+const FINAL = new URLSearchParams(location.search).has("final");
+const fmt = (v, casas) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+document.querySelectorAll("[data-fonte]").forEach(el => {
+  if (el.textContent.trim()) return;  // já escrito (o arredondamento declarado)
+  let v = el.dataset.fonte.split(".").reduce((o, k) => o[k], D);
+  if (/pct/.test(el.dataset.formato || "")) v = v * 100;
+  if (/abs/.test(el.dataset.formato || "")) v = Math.abs(v);
+  if (el.classList.contains("mi")) v = v / 1e6;  // a escala vem na unidade ao lado ("mi")
+  const casas = Number(el.dataset.casas || 0);
+  if (el.classList.contains("odo")) {
+    for (const c of String(Math.round(v))) { const s = document.createElement("span"); s.textContent = c; el.appendChild(s); }
+  } else if (el.classList.contains("conta") && !FINAL) {  // contador; com ?final=1 nasce no valor final
+    let k = 0;
+    const t = setInterval(() => { k = Math.min(v, k + v / 20); el.textContent = fmt(k, casas); if (k >= v) clearInterval(t); }, 30);
+  } else el.textContent = fmt(v, casas).replace("-", "\u2212");
+});
+document.getElementById("abrir").addEventListener("click", () => document.getElementById("painel").classList.toggle("aberto"));
+const S = [...document.querySelectorAll(".s")];
+let i = 0;
+document.addEventListener("keydown", e => {
+  const j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : i;
+  if (j < 0 || j >= S.length || j === i) return;
+  S[i].classList.remove("on"); S[j].classList.add("on"); i = j;
+});
+</script>
+</body></html>

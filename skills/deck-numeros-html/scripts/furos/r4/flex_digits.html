@@ -1,0 +1,4 @@
+<!doctype html><html><head><meta charset=utf-8><title>Deck</title><style>.s{display:none}.s.on{display:block}</style><script id="dados" type="application/json">{"pedidos": 1240, "taxa": 0.38, "ticket": 87.5, "perda": -12, "mil": 1499, "meio": 500, "outra": 38}</script></head><body><section class="s on" data-slide="1"><h1>Titulo</h1><div style="display:flex"><span>7</span><span>7</span><span>7</span></div></section><script>
+const S=[...document.querySelectorAll('.s')];let i=0;
+document.addEventListener('keydown',e=>{if(e.key!=='ArrowRight')return;if(i<S.length-1){S[i].classList.remove('on');S[++i].classList.add('on');}});
+</script></body></html>

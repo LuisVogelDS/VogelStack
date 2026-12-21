@@ -2,21 +2,23 @@
 """Verificação do deck HTML num comando só: estático, literal em script e número no DOM, com um resultado e um código.
 
 1. Estático (verificar_texto.py): travessão, abertura encenada e número por extenso, sobre todo texto do fonte.
-2. Literal em script: o número que parece dado reprova fora do bloco <script id="dados">, lido por tokenizador
-   (string, template, comentário e regex literal não se confundem):
-     - lista ou objeto com 2 ou mais números acima de 10 (data:[12,45,78], {"pedidos":777,"perdas":913});
-     - chave value, data ou y com número acima de 10 (value:777);
-     - número acima de 10 somado a texto ("Foram "+777) ou sozinho numa lacuna (`${777}`);
-     - texto de script com número acima de 10 ("Foram 777 pedidos").
-   `--ignorar VALOR=MOTIVO` (repetível) libera um valor, e o relatório lista o motivo.
+2. Literal em script, como apoio: o DOM é o que vale, e daqui só reprova a série clara de dados, lida por tokenizador
+   (string, template, comentário e regex literal não se confundem): lista ou objeto com 2 ou mais números acima de 10
+   (data:[12,45,78], {"pedidos":777,"perdas":913}), salvo configuração, que é a lista ou o objeto cujo nome ou cujas
+   chaves são de layout, tempo ou cor (largura, altura, delays, cor, palco, cfg...). O resto sai como aviso: chave
+   value, data ou y com número, número somado a texto ("Foram "+777) ou numa lacuna (`${777}`), texto de script com
+   número ("Foram 777 pedidos") e <script src> externo, que não se varre.
+   `--ignorar TRECHO=MOTIVO` (repetível) libera o achado que cai dentro daquele trecho do script (por exemplo
+   'serie = [12, 45]=amostra do exemplo'), e o relatório lista o motivo; o valor solto (1280=...) não vale mais, pois
+   liberava o número em todo lugar.
 3. DOM (fotografar_telas.py --dados): cada tela e fase no estado final, com a regra de data-fonte e data-livre
    (ver conferir_dom.py), o canvas, o contador de CSS e o bloco #dados igual ao dados.json.
 
 Uso:
     python verificar_deck.py deck.html --dados dados.json [--saida prints/] [--texto] [--ativo SELETOR]
-                             [--ignorar 1280=largura do palco] [--ignorar-extenso] [--ignorar-url REGEX]
+                             [--ignorar 'TRECHO=MOTIVO'] [--ignorar-extenso] [--ignorar-url REGEX]
 
-Sai com 1 se qualquer parte reprovar, e com 0 só quando as três passam. Sem playwright, a parte do DOM não roda e o
+Sai com 1 se qualquer parte reprovar, e com 0 só quando as três passam (aviso não reprova). Sem playwright, a parte do DOM não roda e o
 deck reprova: número que ninguém conferiu não passa.
 """
 from __future__ import annotations
@@ -47,6 +49,7 @@ class Scripts(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.codigos: list[tuple[int, str]] = []
+        self.externos: list[tuple[int, str]] = []
         self._atual: list | None = None
 
     def handle_starttag(self, tag, attrs):
@@ -54,6 +57,8 @@ class Scripts(HTMLParser):
         for k, v in d.items():
             if k.startswith("on") and v:
                 self.codigos.append((self.getpos()[0], v))
+        if tag == "script" and d.get("src"):
+            self.externos.append((self.getpos()[0], d["src"]))
         if tag == "script" and d.get("type", "").strip().lower() in JS_TIPOS and d.get("id") != "dados":
             self._atual = [self.getpos()[0], []]
 
@@ -67,11 +72,30 @@ class Scripts(HTMLParser):
             self._atual = None
 
 
-def literais(src: str) -> list[tuple[int, str, list[float]]]:
-    """(posição, motivo, números) de cada literal que parece dado."""
+CONFIG = {
+    "cfg", "config", "conf", "opcoes", "options", "largura", "altura", "width", "height", "w", "h", "x", "y", "z", "top",
+    "left", "right", "bottom", "delay", "delays", "atraso", "atrasos", "dur", "duracao", "duracoes", "duration",
+    "durations", "ms", "tempo", "tempos", "timeout", "intervalo", "cor", "cores", "color", "colors", "rgb", "rgba", "hsl",
+    "palco", "stage", "tam", "tamanho", "size", "sizes", "margem", "margin", "padding", "pad", "raio", "radius",
+    "viewbox", "escala", "scale", "zoom", "fps", "passo", "step", "offset", "pos", "posicao", "posicoes", "ponto",
+    "pontos", "coord", "coords", "font", "fontsize", "ease", "easing", "bezier", "curva", "breakpoint", "breakpoints",
+    "limiar", "threshold", "grade", "grid", "colunas", "cols", "linhas", "rows", "length",
+}
+
+
+def eh_config(nome: str | None) -> bool:
+    """O nome (ou a primeira parte dele, em camelCase ou snake_case) é de layout, tempo ou cor."""
+    if not nome:
+        return False
+    primeira = re.split(r"[_\-]|(?<=[a-z0-9])(?=[A-Z])", nome.strip("'\""))[0].lower()
+    return primeira in CONFIG or nome.lower() in CONFIG
+
+
+def literais(src: str) -> list[tuple[int, str, list[float], bool]]:
+    """(posição, motivo, números, reprova) de cada literal que parece dado; só a série fora de configuração reprova."""
     toks = lexar_js(src)
-    out: list[tuple[int, str, list[float]]] = []
-    pilha: list[list] = []  # [abre, posição, números acima de 10 como elemento direto]
+    out: list[tuple[int, str, list[float], bool]] = []
+    pilha: list[list] = []  # [abre, posição, números acima de 10 como elemento direto, nome, chaves desses números]
 
     def tipo(k):
         return toks[k][0] if 0 <= k < len(toks) else None
@@ -81,12 +105,17 @@ def literais(src: str) -> list[tuple[int, str, list[float]]]:
 
     for k, (t, v, pos) in enumerate(toks):
         if t == "op" and v in ("[", "{"):
-            pilha.append([v, pos, []])
+            nome = txt(k - 2) if txt(k - 1) in ("=", ":") and tipo(k - 2) in ("id", "str") else None
+            pilha.append([v, pos, [], nome, []])
         elif t == "op" and v in ("]", "}"):
             if pilha:
-                abre, p0, nums = pilha.pop()
+                abre, p0, nums, nome, chaves = pilha.pop()
                 if len(nums) >= 2:
-                    out.append((p0, "série de números no script (lista ou objeto)", nums))
+                    config = eh_config(nome) or (chaves and all(eh_config(c) for c in chaves))
+                    if config:
+                        out.append((p0, f"lista de configuração ({nome or ', '.join(chaves)})", nums, False))
+                    else:
+                        out.append((p0, "série de números no script (lista ou objeto)", nums, True))
         elif t == "num":
             x = valor_num_js(v)
             if x is None or abs(x) <= 10:
@@ -97,12 +126,14 @@ def literais(src: str) -> list[tuple[int, str, list[float]]]:
             elemento = txt(a) in ("[", ",", ":", "{") and txt(d) in (",", "]", "}")
             if elemento and pilha:
                 pilha[-1][2].append(x)
+                if txt(a) == ":" and tipo(a - 1) in ("id", "str"):
+                    pilha[-1][4].append(txt(a - 1))
             if txt(a) == ":" and tipo(a - 1) in ("id", "str") and txt(a - 1) in CHAVES_SERIE:
-                out.append((pos, f"chave {txt(a - 1)} com número no script", [x]))
+                out.append((pos, f"chave {txt(a - 1)} com número no script", [x], False))
             elif (txt(a) == "+" and tipo(a - 1) in ("str", "tpl_fim")) or (txt(d) == "+" and tipo(d + 1) in ("str", "tpl_ini")):
-                out.append((pos, "número somado a texto no script", [x]))
+                out.append((pos, "número somado a texto no script", [x], False))
             elif txt(a) == "${" and txt(d) == "}$":
-                out.append((pos, "número sozinho numa lacuna de template", [x]))
+                out.append((pos, "número sozinho numa lacuna de template", [x], False))
         elif t in ("str", "tpl"):
             s = limpar_texto_de_script(html_mod.unescape(desescapar_js(v)).strip())
             if s is None:
@@ -113,7 +144,7 @@ def literais(src: str) -> list[tuple[int, str, list[float]]]:
                 if r and abs(r[0]) > 10:
                     nums.append(float(r[0]))
             if nums:
-                out.append((pos, f"texto de script com número: {s[:60]!r}", nums))
+                out.append((pos, f"texto de script com número: {s[:60]!r}", nums, False))
     return out
 
 
@@ -135,8 +166,8 @@ def main() -> int:
     ap.add_argument("--saida", help="pasta das fotos (padrão: uma pasta temporária)")
     ap.add_argument("--texto", action="store_true", help="grava tela-NN.txt e imprime o texto plano do fonte")
     ap.add_argument("--ativo", help="seletor do slide ativo, repassado ao fotografar_telas.py")
-    ap.add_argument("--ignorar", action="append", default=[], metavar="VALOR=MOTIVO",
-                    help="valor de literal em script liberado, com o motivo (repetível)")
+    ap.add_argument("--ignorar", action="append", default=[], metavar="TRECHO=MOTIVO",
+                    help="trecho de script cujo achado se libera, com o motivo (repetível)")
     ap.add_argument("--ignorar-extenso", action="store_true", help="não reprova número por extenso")
     ap.add_argument("--ignorar-url", action="append", default=[], metavar="REGEX")
     a = ap.parse_args()
@@ -155,29 +186,49 @@ def main() -> int:
     ecoar(r)
     falhou |= r.returncode != 0
 
-    print("== 2. literal em script ==", flush=True)
-    liberados: dict[float, str] = {}
+    print("== 2. literal em script (apoio: reprova só a série de dados) ==", flush=True)
+    trechos: list[tuple[str, str]] = []
     for item in a.ignorar:
-        valor, _, motivo = item.partition("=")
-        lido = ler_numero(valor)
-        if not lido or not motivo.strip():
-            print(f"--ignorar precisa de VALOR=MOTIVO: {item!r}", file=sys.stderr)
+        trecho, _, motivo = item.rpartition("=")
+        if not trecho.strip() or not motivo.strip():
+            print(f"--ignorar precisa de TRECHO=MOTIVO: {item!r}", file=sys.stderr)
             return 2
-        liberados[float(lido[0])] = motivo.strip()
+        if ler_numero(trecho.strip()):
+            print(f"--ignorar vale por trecho, e não pelo valor solto: passe o trecho em volta do número, como "
+                  f"'palco = [1280, 720]=tamanho do palco' ({item!r})", file=sys.stderr)
+            return 2
+        trechos.append((trecho, motivo.strip()))
     p = Scripts()
     p.feed(arq.read_text(encoding="utf-8"))
     p.close()
-    achou = 0
+    achou, usados = 0, set()
+    for linha, src in p.externos:
+        print(f"aviso: {arq.name}:{linha}: <script src=\"{src}\"> externo não é varrido (o DOM confere o que ele mostra)")
     for linha, codigo in p.codigos:
-        for pos, motivo, nums in literais(codigo):
+        for pos, motivo, nums, reprova in literais(codigo):
             ln = linha + codigo.count("\n", 0, pos)
-            soltos = [x for x in nums if x not in liberados]
             fmt = ", ".join(f"{x:g}" for x in nums)
-            if soltos:
+            dono = None
+            for trecho, mot in trechos:
+                ini = codigo.find(trecho)
+                while ini >= 0:
+                    if ini <= pos < ini + len(trecho):
+                        dono = (trecho, mot)
+                        break
+                    ini = codigo.find(trecho, ini + 1)
+                if dono:
+                    break
+            if dono:
+                usados.add(dono[0])
+                print(f"{arq.name}:{ln}: liberado ({dono[1]}): {motivo}: {fmt}")
+            elif reprova:
                 achou += 1
                 print(f"{arq.name}:{ln}: {motivo}: {fmt}", file=sys.stderr)
             else:
-                print(f"{arq.name}:{ln}: liberado ({'; '.join(liberados[x] for x in nums)}): {fmt}")
+                print(f"aviso: {arq.name}:{ln}: {motivo}: {fmt}")
+    for trecho, _ in trechos:
+        if trecho not in usados:
+            print(f"aviso: --ignorar {trecho!r} não cobriu nenhum achado")
     print("REPROVADO" if achou else "APROVADO", flush=True)
     falhou |= achou > 0
 

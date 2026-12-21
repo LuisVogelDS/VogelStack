@@ -266,6 +266,9 @@ def lexar_js(src: str) -> list[tuple[str, str, int]]:
             prev = toks[-1] if toks else None
             pode = (prev is None or (prev[0] == "op" and prev[1] not in (")", "]", "}"))
                     or (prev[0] == "id" and prev[1] in _ANTES_DE_REGEX))
+            if pode and len(toks) >= 3 and prev[1] in "+-" and toks[-2][:2] == prev[:2] and toks[-2][2] == prev[2] - 1 \
+                    and (toks[-3][0] in ("id", "num") or toks[-3][1] in (")", "]")):
+                pode = False  # n++ / 2: o ++ é sufixo, e a barra divide
             j, classe = i + 1, False
             while pode and j < n:
                 ch = src[j]
@@ -623,6 +626,8 @@ def main() -> int:
     if not a.ignorar_extenso:
         for ln, t, _c in itens:
             for m in EXTENSO.finditer(t):
+                if t.strip().lower() == m.group(0).lower() and m.group(0).lower()[:3] in ("mil", "bil"):
+                    continue  # a escala sozinha no elemento é unidade do número vizinho (<span>1,2</span><span>mil</span>)
                 erros.append(f"{nome}:{ln}: número por extenso (escreva com algarismo e fonte, ou --ignorar-extenso): "
                              f"{m.group(0)!r} em {t[:60]!r}")
 
