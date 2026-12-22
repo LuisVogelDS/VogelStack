@@ -23,6 +23,8 @@ jobs:
         run: python3 scripts/test_check_texto.py
       - name: Testar o gerador do índice de memória
         run: python3 ferramentas/memoria/test_indice_memoria.py
+      - name: Testar o walk test da memória
+        run: python3 ferramentas/memoria/test_walk_test.py
       - name: Testar o placar da avaliação de skill
         run: python3 skills/avaliar-skill/scripts/test_placar.py
       - name: Testar o kit da avaliação da antes-de-editar

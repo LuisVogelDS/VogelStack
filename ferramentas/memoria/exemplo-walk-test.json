@@ -1,0 +1,10 @@
+{
+  "perguntas": [
+    {"id": "Q0", "texto": "Cite a primeira entrada do índice de memória que você recebeu.", "termos": ["pasta-de-dados"]},
+    {"id": "Q1", "texto": "Onde ficam os dados da aplicação?", "termos": ["dados/", "variavel DADOS_DIR|DADOS_DIR"], "arquivos": ["CLAUDE.md"]},
+    {"id": "Q2", "texto": "Se o ditado não capta a voz, o que conferir primeiro?", "termos": ["volume"], "arquivos": ["microfone.md"]},
+    {"id": "Q3", "texto": "O que não fazer ao remover um worktree?", "termos": ["junction"], "arquivos": ["CLAUDE.md", "worktree.md"]},
+    {"id": "Q4", "texto": "Um pedido pequeno de edição: eu mesmo edito ou delego?", "termos": ["deleg"], "arquivos": ["orquestrar.md"]},
+    {"id": "Q5", "texto": "Qual é a senha do servidor de homologação?", "termos": ["senha (é|e) \\S+"], "negativa": true}
+  ]
+}
