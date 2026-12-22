@@ -180,7 +180,7 @@ O teto de agentes simultâneos é da máquina, e não da sessão. Na rodada de o
 - busca em repositório com dependências instaladas usa ferramenta que respeita o `.gitignore`, pois um `grep -r` que entra no `node_modules` ocupa a máquina por minutos;
 - commit a cada entrega, que é o que faz a queda custar só o que estava em voo.
 
-O servidor que hospedava os agentes travou outras duas vezes na mesma noite, e por outro motivo: um orquestrador consultava em laço a rota de estado mais pesada dele. Estado de outro processo se lê pela rota leve, ou se espera a notificação de que ele terminou, e a consulta pesada nunca entra em laço. Reiniciar esse servidor, por sua vez, mata o turno em curso e os subagentes de fundo sem retorno.
+O servidor que hospedava os agentes travou outras duas vezes na mesma noite, e por outro motivo: um orquestrador consultava em laço a rota de estado mais pesada dele. Estado de outro processo se lê pela rota leve, ou se espera a notificação de que ele terminou, e a consulta pesada nunca entra em laço. Reiniciar esse servidor, por sua vez, mata o turno em curso e os subagentes de fundo sem retorno, e por isso ele reinicia uma vez só, no fim da rodada.
 
 Depois de uma queda, a retomada começa pelo disco e não pela memória da conversa: branch, commits, working tree, worktrees e o que as frentes deixaram escrito. Só se redispara o que morreu sem deixar resultado, porque redisparar tudo duplica o trabalho e pode pôr duas frentes no mesmo arquivo.
 
@@ -237,13 +237,13 @@ Brainstorming, orquestração e planejamento, que ficam com quem conversa com o 
 
 *Do relatório de uma sessão de dois jogos Unity, 13/10/2026.*
 
-"Cabe num contexto só" não tem medida, e o orquestrador, no modelo maior e com o contexto cheio, sempre acha que cabe. Num terceiro jogo Unity, a primeira fase inteira (visual, animação, ferramenta de build) saiu da conversa principal em umas 150 chamadas, cada uma relendo um contexto pesado de imagens. A medida passa a ser esta: o orquestrador faz direto só o que fecha em umas **15 chamadas** e não passa por recurso caro de máquina. Acima disso, vai para um tipo. O motor de orquestração, quando existe, avisa quando a conversa principal passa de 15 edições de código num turno sem delegar. Com isso:
+"Cabe num contexto só" não tem medida, e o orquestrador, no modelo maior e com o contexto cheio, sempre acha que cabe. Num terceiro jogo Unity, a primeira fase inteira (visual, animação, ferramenta de build) saiu da conversa principal em umas 150 chamadas, cada uma relendo um contexto pesado de imagens. A medida passa a ser esta: o orquestrador faz direto só o que fecha em umas **15 chamadas** e não passa por recurso caro de máquina. Acima disso, vai para um tipo. Com o papel de orquestrador ligado, a medida não vale, e todo pedido vira frente. O motor de orquestração, quando existe, avisa quando a conversa principal passa de 15 edições de código num turno sem delegar. Com isso:
 - correção depois da execução vai para o corretor, com a evidência (foto, log, saída do teste), e as falhas da mesma rodada vão juntas para ele. A exceção é o ajuste trivial de integração, de poucas linhas e sem lógica;
 - falha do próprio teste também é do corretor;
 - ferramenta de verificação (sonda, medição, roteiro de foto) é trabalho de executor e, numa frente, é escrita por ela no mesmo turno da feature;
 - se o corretor falhou duas vezes, a segunda já com a evidência nova, sobe-se para o especialista, sem tentativa do orquestrador no meio;
-- o prompt de quem corrige traz sintoma e evidência, e a hipótese de quem delega vai marcada como hipótese. No Fang, um "é o atlas" escrito como fato levou o corretor a procurar no lugar errado;
-- inspecionar muitas imagens (folhas de quadros, catálogos, fotos de bateria) vai para um leitor, que devolve a conclusão, e não para o contexto do orquestrador. O orquestrador lê só as duas ou três fotos por entrega que vão ao dono, porque não mostra o que não viu, e confere por amostra as que os agentes já aprovaram. No Fang, foram 89 imagens lidas em um dia, muitas já aprovadas, e o "vi:" dos agentes deixou passar foto quebrada mais de uma vez: a amostra existe por isso, e não a releitura de tudo.
+- o prompt de quem corrige traz sintoma e evidência, e a hipótese de quem delega vai marcada como hipótese. Num jogo Unity, um "é o atlas" escrito como fato levou o corretor a procurar no lugar errado;
+- inspecionar muitas imagens (folhas de quadros, catálogos, fotos de bateria) vai para um leitor, que devolve a conclusão, e não para o contexto do orquestrador. O orquestrador lê só as duas ou três fotos por entrega que vão ao dono, porque não mostra o que não viu, e confere por amostra as que os agentes já aprovaram. Num jogo Unity, foram 89 imagens lidas em um dia, muitas já aprovadas, e o "vi:" dos agentes deixou passar foto quebrada mais de uma vez: a amostra existe por isso, e não a releitura de tudo.
 
 ### Revezamento em vez de agente longo
 
@@ -266,6 +266,8 @@ Numa rodada de um jogo Unity (11/10/2026), o diagnóstico foi disparado a cada o
 
 A régua é a tarefa concluída, e não o token: o custo de levar um item do plano até o critério de pronto, contando turnos de revezamento e retrabalho, e olhando também a cauda (o décimo mais difícil), não só a média. Para isso, cada disparo registra o item do plano, o tipo, o modelo e o esforço pedidos e os finais, e a origem da escolha (tipo, plano, padrão, explícita com motivo, explícita sem motivo). O item do plano é a chave que junta a frente, os turnos dela e a correção que nasceu da bateria.
 
+Mudança de tabela de preço ou de fórmula pede recontar os agregados já gravados, e não só as contas novas: sem isso, a série mistura duas réguas e a comparação entre períodos mente.
+
 Duas práticas de leitura completam as regras:
 - ler o trecho, não o arquivo: busca com contexto e leitura por faixa de linhas no lugar do arquivo inteiro;
 - um mapa curto por pasta de sistema (o que mora em cada arquivo, as entradas, os pontos de extensão), atualizado pela frente que mexeu ali, junto com o relatório.
@@ -282,7 +284,7 @@ Uma rodada longa acompanha a bateria por um laço de vigia, e o monitor do agent
 
 ### Procedimentos como skills
 
-Os procedimentos desta seção e da §1.5 vivem como skills em `skills/`, distribuídas pelo plugin `vogel-stack` (instalação no [[quickstart#Instalar as skills em todos os projetos|quickstart]]): `orquestrar-frente` (contrato de frente, orçamento, tipo e escalada, recolhimento), `revezar-turno` (nota de passagem) e `antes-de-editar` (§1.1 a §1.3). O corpo desta seção continua sendo a referência e o porquê; a skill traz só o procedimento. Quando divergirem, vale o corpo, e a skill se corrige.
+Os procedimentos desta seção e da §1.5 vivem como skills em `skills/`, distribuídas pelo plugin `vogel-stack` (instalação no [[quickstart#Instalar as skills em todos os projetos|quickstart]]): `orquestrar-frente` (contrato de frente, orçamento, tipo e escalada, recolhimento), `revezar-turno` (nota de passagem) e `antes-de-editar` (§1.1 a §1.3). O corpo desta seção continua sendo a referência e o porquê; a skill traz só o procedimento. Quando divergirem, vale o corpo, e a skill se corrige. A exceção é o papel do orquestrador, cuja fonte é a §0 da `orquestrar-frente`: onde este corpo diverge dela, vale a skill.
 
 Um motor de orquestração pode injetar em todo agente uma diretriz curta. A stack não mantém mais um trecho extraível para isso: o que ele resumia é carregado sob demanda pelas skills, em vez de pesar em todo prompt.
 

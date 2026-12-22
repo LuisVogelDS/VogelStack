@@ -33,6 +33,7 @@ Esta stack ajuda a manter:
 - [[vogel-stack/vogel-stack/gamedev]]: diretrizes para jogos em motor com editor pesado: bateria de testes numa sessão só, regressão seletiva por frente com a completa no fechamento, a instância do motor como recurso com fila e cópias, regulagem de gosto num painel dentro do jogo.
 - [[vogel-stack/agentes/README|agentes/]]: modelos dos oito tipos de subagente (executor, corretor, leitor, mecânico, especialista, arquiteto, validador e revisor), para copiar em `~/.claude/agents`, com o roteamento de modelo na própria definição.
 - [[vogel-stack/vogel-stack/interface]]: método para decidir a forma de uma interface sem a cara média de máquina e sem trocá-la por um molde: recusas, textura, vidro, claro e escuro, prancha de decisão.
+- [[vogel-stack/vogel-stack/mecanismos]]: onde cada melhoria permanente mora (instrução do repo, skill, hook, checador, subagente, MCP) e a revisão periódica do trabalho dos agentes.
 
 ## Descoberta semântica
 

@@ -13,6 +13,8 @@ Quem dispara os subagentes é o orquestrador (ver [[skills/orquestrar-frente/SKI
 
 Antes de rodar qualquer coisa, escreva de 5 a 10 itens verificáveis, no modelo de [[skills/avaliar-skill/rubrica-modelo|rubrica-modelo]]. Cada item afirma algo que uma boa execução faz ou não faz, e uma segunda pessoa chegaria à mesma nota ao ler a saída. Dê a cada item o tipo de checagem: determinística (arquivo existe, teste passa, texto contém) ou de juízo. Item vago ("ficou bom") não entra.
 
+Calibre a régua antes de a primeira nota contar: rode a checagem sobre uma saída que se sabe boa e outra que se sabe ruim, e confirme que ela as separa. A primeira rodada de um teste de memória reprovou por defeito da régua, e não da memória.
+
 ## 2. Tarefas e pastas
 
 Prepare de 2 a 4 tarefas realistas, que a skill pretende cobrir de verdade, com pelo menos uma de borda. Cada execução recebe uma pasta própria e limpa, copiada de um repo de exemplo ou de uma fixture, para que uma não veja o que a outra deixou. Nomeie as pastas por rodada, tarefa e braço (`r1-t1-com`, `r1-t1-sem`), e guarde o mapa braço-pasta fora do alcance do avaliador.

@@ -12,7 +12,7 @@ Com o modo de orquestrar ligado, a conversa orquestra e não executa. Assim, o o
 
 - **Faz direto:** ler para planejar e conferir (Read, Grep, Glob, `git status`, `git log`, `git diff`, `git merge-tree`, a saída de uma frente); escrever o que é dele (registro de pedidos, plano, contrato de frente, relatório, quadro) e commitar esses documentos; abrir 2 ou 3 prints que a frente já tirou.
 - **Não faz direto:** editar código ou teste, rodar bateria, build ou teste de tela, nem fazer merge, commit ou push de código.
-- **Quem integra é o executor da própria frente.** Ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o executor tira o próprio worktree; o mecânico faz a varredura dos worktrees ao fim da leva, e quadro e changelog seguem com ele.
+- **Quem integra é o executor da própria frente.** Ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o worktree da frente sai pela varredura do mecânico, ao fim da leva: o agente isolado em worktree não roda git fora dele, e por isso a remoção do worktree e a atualização da branch local do checkout principal vão a um mecânico disparado sem isolamento. Quadro e changelog seguem com ele.
 - **Conferência:** o revisor entra em mudança não trivial, isto é, a que muda comportamento; texto, documento e renomeação local dispensam. O que não passou volta à frente, ou a um corretor, com o problema descrito.
 - **Exceção declarada:** se o orquestrador decidir agir direto, diz o motivo na mesma mensagem; sem motivo, é deslize.
 - **Perdeu o papel?** Depois de uma compactação ou de uma retomada, releia esta seção e as frentes em voo antes de agir.
@@ -63,7 +63,7 @@ Frente em repo Unity: se o plugin `vogel-stack-gamedev` estiver instalado, o pro
 
 ## 4. Tipo, modelo e esforço
 
-Os tipos de subagente (executor, corretor, leitor, mecânico, especialista, arquiteto, validador, revisor) têm modelos em `vogel-stack/agentes/` (o `README.md` de lá explica cada tipo), para copiar em `~/.claude/agents`; o roteamento de modelo mora na definição de cada agente. Escolha o tipo pelo trabalho e não copie a tabela.
+Os tipos de subagente (executor, corretor, leitor, mecânico, especialista, arquiteto, validador, revisor) têm modelos em `vogel-stack/agentes/` (o `README.md` de lá explica cada tipo), para copiar em `~/.claude/agents`; o roteamento de modelo mora na definição de cada agente. Escolha o tipo pelo trabalho e não copie a tabela. Toda delegação leva um desses tipos, porque o agente genérico, o de exploração e o fork da conversa saem sem o roteamento das definições e, em geral, no modelo de quem delega.
 
 - O plano traz o tipo por item delegado e o disparo o segue. Discordar exige motivo na descrição (`[opus: física do corpo]`).
 - Sobe-se um degrau só por sinal objetivo: bateria ou teste reprovado, build quebrado, recusa do usuário. Esforço antes de modelo.
@@ -78,7 +78,7 @@ Fluxo típico: plano, executor, revisor (mudança não trivial), validador (quan
 
 Esta subseção só vale quando o dono pede, com essas palavras ou parecidas, para gastar a sobra. Fora disso, vale o resto do §4 e ela pode ser ignorada.
 
-Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor e corretor em Sonnet; leitor, mecânico e validador em Haiku.
+Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor, corretor e revisor em Sonnet; leitor, mecânico e validador em Haiku.
 
 - Opus fica para o trabalho que de fato o pede: especialista (física, câmera, concorrência, depuração que já falhou), arquiteto, e frente visual cujo critério de pronto é julgamento de imagem. Cada frente em Opus leva o motivo na descrição, como em `[opus: câmera no ar]`.
 - Esforço alto pode subir junto com o escopo; modelo, não.
@@ -114,7 +114,7 @@ Vale quando o dono deixou o trabalho rodando (rodada noturna) ou quando há um o
 - **Prazo em horas:** a janela de relógio que o dono deu (não é estimativa de esforço): hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
 - **A máquina é de todos:** o teto de agentes simultâneos soma as frentes da máquina, e build ou bateria pesada roda um por vez (worktrees que dividem a pasta de saída do build ganham a fila da própria ferramenta, quando ela trava a pasta). Busca em repo com dependências instaladas vai por ferramenta que respeita o `.gitignore`, nunca `grep -r` dentro de `node_modules`.
 - **Vigia com saída própria:** no Windows, parar ou deixar expirar um monitor encerra o bash dele, mas o script do laço fica órfão e segue rodando. Todo laço de vigia sai sozinho antes do teto do monitor, grava o PID e encerra a cópia anterior ao começar, e consulta pouco (um `find -newer` a cada 15 s, a bateria a cada 5 min). Ao parar um monitor antes da hora, confira pelo nome do script se ele saiu. O monitor de `tail -F | grep` também fica órfão: dê prazo ao `tail` (`timeout 1750 tail -F ...`; a regra de não pôr `timeout` vale para a fila do Unity, e não para ele).
-- **O servidor dos agentes não se cutuca:** estado de outro processo se lê pela rota leve ou pela notificação, e a rota pesada de estado nunca entra em laço, pois foi o que o travou duas vezes numa noite. Reiniciá-lo mata o turno e os subagentes de fundo sem retorno.
+- **O servidor dos agentes não se cutuca:** estado de outro processo se lê pela rota leve ou pela notificação, e a rota pesada de estado nunca entra em laço, pois foi o que o travou duas vezes numa noite. Reiniciá-lo mata o turno e os subagentes de fundo sem retorno, por isso reinicie uma vez só, no fim da rodada.
 - **Commit a cada entrega:** é o que faz uma queda custar só o que estava em voo.
 - **Retomada depois de queda** (processo reiniciado, subagentes mortos sem retorno): comece pelo disco, não pela memória. `git status`, `git log`, `git worktree list` e os arquivos que as frentes deixaram; redispare só o que morreu sem resultado.
 

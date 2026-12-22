@@ -45,6 +45,8 @@ vogel-stack/
     apresentacoes.md
     interface.md
     gamedev.md
+    mecanismos.md
+    agentes/
 ```
 
 Por causa dessa pasta interna, os wikilinks do projeto-alvo usam o prefixo `vogel-stack/vogel-stack/`, por exemplo `[[vogel-stack/vogel-stack/principios]]`. O que importa é que o link aponte para um arquivo real que o checker consiga resolver.
@@ -155,7 +157,7 @@ pwsh ./scripts/check-wikilinks.ps1
 
 ### Instalar as skills em todos os projetos
 
-Os procedimentos de agente da stack (`antes-de-editar`, `orquestrar-frente`, `revezar-turno`, `registrar-licao`) são skills em `skills/`, empacotadas como o plugin `vogel-stack` com um marketplace local (`.claude-plugin/marketplace.json`, `source: "./"`). O mesmo marketplace oferece dois plugins opcionais, que só valem a pena para quem trabalha no domínio: `vogel-stack-gamedev` (pasta `gamedev/`, projetos Unity) e `vogel-stack-conteudo` (pasta `conteudo/`, vídeo de produto e narração). Instalado em escopo de usuário, o plugin vale em todos os repositórios da máquina, sem submódulo e sem cópia. Em cada máquina, uma vez, com o caminho do clone:
+Os procedimentos de agente da stack (`antes-de-editar`, `orquestrar-frente`, `revezar-turno`, `registrar-licao`, `entender-arquitetura`, `avaliar-skill` e `deck-numeros-html`) são skills em `skills/`, empacotadas como o plugin `vogel-stack` com um marketplace local (`.claude-plugin/marketplace.json`, `source: "./"`). O mesmo marketplace oferece dois plugins opcionais, que só valem a pena para quem trabalha no domínio: `vogel-stack-gamedev` (pasta `gamedev/`, projetos Unity) e `vogel-stack-conteudo` (pasta `conteudo/`, vídeo de produto e narração). Instalado em escopo de usuário, o plugin vale em todos os repositórios da máquina, sem submódulo e sem cópia. Em cada máquina, uma vez, com o caminho do clone:
 
 ```powershell
 claude plugin validate "C:\caminho\para\VogelStack"
@@ -167,7 +169,7 @@ claude plugin install vogel-stack-conteudo@vogel-stack-local
 claude plugin list
 ```
 
-As skills aparecem como `/vogel-stack:antes-de-editar`, `/vogel-stack:orquestrar-frente` e `/vogel-stack:revezar-turno`, e o Claude também as carrega sozinho pela descrição. Como o marketplace aponta para uma pasta local, a edição de uma skill vale na próxima sessão ou em `/reload-plugins`; depois de um `git pull` no clone, nada mais a fazer. Para remover: `claude plugin marketplace remove vogel-stack-local`. Para testar sem instalar, `claude --plugin-dir "C:\caminho\para\VogelStack"`. O `claude plugin validate` acusa só o aviso de falta de `version`, que é intencional: sem versão, cada commit conta como atualização.
+As skills aparecem como `/vogel-stack:antes-de-editar`, `/vogel-stack:orquestrar-frente`, `/vogel-stack:revezar-turno` e as outras com o mesmo prefixo, e o Claude também as carrega sozinho pela descrição. Como o marketplace aponta para uma pasta local, a edição de uma skill vale na próxima sessão ou em `/reload-plugins`; depois de um `git pull` no clone, nada mais a fazer. Para remover: `claude plugin marketplace remove vogel-stack-local`. Para testar sem instalar, `claude --plugin-dir "C:\caminho\para\VogelStack"`. O `claude plugin validate` acusa dois avisos: a falta de `version`, que é intencional (sem versão, cada commit conta como atualização), e o `CLAUDE.md` na raiz do plugin, que não vira contexto de quem instala e serve só a quem trabalha neste repositório.
 
 ### Quadro de trabalho
 

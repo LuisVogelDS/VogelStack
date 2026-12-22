@@ -24,6 +24,7 @@ Auto-memória serve só a preferência pessoal que não afeta o repo. Fato de pr
 - Skill com efeito colateral (commit, deploy, apagar, publicar) leva `disable-model-invocation: true`: só roda quando o usuário a chama, e a descrição nem entra no contexto.
 - A `description` da skill diz quando usar, com os gatilhos reais. Descrição vaga faz a skill não disparar ou disparar errada.
 - Antes de criar mecanismo, procurar o que já existe e por que não pegou. Muitas vezes a regra existia e estava no lugar errado.
+- Regra que classifica ou barra entrega de agente (aceite, triagem, guarda) muda primeiro contra um corpo de casos reais, lido caso a caso para ver o que a mudança faz com cada um. Num caso, o corpo achou cinco classes de falso alarme antes de a regra entrar no ar.
 
 ## Como avaliar uma skill
 

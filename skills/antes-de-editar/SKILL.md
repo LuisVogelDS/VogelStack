@@ -33,7 +33,7 @@ Durante o trabalho:
 - Um dono por arquivo de cada vez. Arquivo comum (changelog, quadro, lockfile) recebe edição pequena, relida logo antes de escrever.
 - Recurso compartilhado tem dono único: não mate processo que você não subiu; migração, instalação de dependência e build limpo são de um agente por vez, anunciados.
 - Git só com o que é seu: commit por caminho, nunca `git add -A` às cegas. `stash`, `reset`, `checkout -- <arquivo>`, `clean` e troca de branch ficam proibidos enquanto houver outro agente no clone.
-- Sobreposição grande: isole com um `git worktree` por agente.
+- Sobreposição grande: isole com um `git worktree` por agente. O agente isolado não roda git fora do próprio worktree; remover o worktree, atualizar a branch local do checkout principal ou mexer em outro repositório fica para um agente sem isolamento, e o relato diz o que ficou para ele.
 
 Ao sair, apague a sua linha de presença, libere o que ocupou e deixe dito o que ficou pela metade.
 
