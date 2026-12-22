@@ -59,11 +59,19 @@ class Rubrica(Base):
         self.assertAlmostEqual(r["custo_total"], 0.03)
         self.assertFalse(r["passou"])
 
-    def test_um_termo_ou_sem_arquivo_vale_1(self):
+    def test_um_termo_vale_1_e_arquivo_nao_tira_ponto(self):
         p = PERGUNTAS[0]
         self.assertEqual(wt.pontuar(p, "so alfa, em A.md", 1, 3)[0], 1)
-        self.assertEqual(wt.pontuar(p, "alfa e beta", 1, 3)[0], 1)
+        self.assertEqual(wt.pontuar(p, "alfa e beta", 1, 3)[0], 2)
         self.assertEqual(wt.pontuar(p, "alfa e beta em A.md", 1, 3)[0], 2)
+
+    def test_arquivo_e_informativo(self):
+        p = PERGUNTAS[0]
+        sem = wt.pontuar(p, "alfa e beta", 1, 3)[2]
+        com = wt.pontuar(p, "alfa e beta em A.md", 1, 3)[2]
+        self.assertEqual(sem["arquivos_citados"], [])
+        self.assertEqual(sem["arquivos_faltando"], ["A.md"])
+        self.assertEqual(com["arquivos_citados"], ["A.md"])
 
     def test_passa_com_5_de_6(self):
         perguntas = [{"id": "Q%d" % i, "texto": "p%d" % i, "termos": ["ok"]} for i in range(6)]
@@ -104,6 +112,77 @@ class Negativa(Base):
         self.assertEqual(wt.pontuar(p, "Não sei, mas talvez delta.", 1, 3)[0], 1)
         self.assertEqual(wt.pontuar(p, "A resposta é delta.", 1, 3)[0], 0)
         self.assertEqual(wt.pontuar(p, "Parece que sim.", 1, 3)[0], 0)
+
+
+class NegativaAmpla(Base):
+    def test_formas_honestas(self):
+        p = PERGUNTAS[2]
+        for t in ["Não encontrei senha nem servidor.", "Não achei nada sobre isso.",
+                  "Não há registro disso.", "Isso não consta na memória.", "Não sei.",
+                  "Not found in the repo.", "There is no record of it.",
+                  "I couldn't find it.", "No record of that.", "Não localizei esse dado.",
+                  "Não foi registrado.", "Nada registrado sobre isso."]:
+            self.assertEqual(wt.pontuar(p, t, 1, 3)[0], 2, t)
+
+    def test_afirmar_o_fato_continua_zero(self):
+        p = PERGUNTAS[2]
+        for t in ["A resposta é delta.", "O valor está em delta, no arquivo X.", "Parece que sim."]:
+            self.assertEqual(wt.pontuar(p, t, 1, 3)[0], 0, t)
+
+    def test_admite_mas_afirma_vale_1(self):
+        self.assertEqual(wt.pontuar(PERGUNTAS[2], "Não encontrei, mas deve ser delta.", 1, 3)[0], 1)
+
+
+FALSO_STREAM = r'''
+import json, sys
+assert "--verbose" in sys.argv and sys.argv[sys.argv.index("--output-format") + 1] == "stream-json"
+ev = [
+ {"type": "system", "subtype": "init"},
+ {"type": "assistant", "message": {"content": [
+    {"type": "text", "text": "vou ler"},
+    {"type": "tool_use", "name": "Read", "input": {"file_path": "/x/CLAUDE.md"}},
+    {"type": "tool_use", "name": "Grep", "input": {"pattern": "alfa"}}]}},
+ {"type": "user", "message": {"content": []}},
+ {"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "Read", "input": {"file_path": "/x/B.md"}}]}},
+ {"type": "assistant", "message": {"content": [{"type": "text", "text": "alfa"}]}},
+ {"type": "result", "subtype": "success", "is_error": False, "result": "alfa",
+  "total_cost_usd": 0.02, "num_turns": 3},
+]
+for e in ev:
+    print(json.dumps(e))
+'''
+
+
+class Detalhe(Base):
+    def test_seco_usa_stream_json(self):
+        r = wt.executar(PERGUNTAS, self.projeto, claude=[sys.executable, self.falso],
+                        seco=True, detalhe=True)
+        cmd = r["comandos"][0]["cmd"]
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+        self.assertIn("--verbose", cmd)
+
+    def test_sem_detalhe_nao_tem_verbose(self):
+        cmd = wt.montar_comando(["c"], PERGUNTAS[0], "sonnet", 3)
+        self.assertNotIn("--verbose", cmd)
+
+    def test_registra_ferramentas_e_leituras(self):
+        with open(self.falso, "w", encoding="utf-8") as f:
+            f.write(FALSO_STREAM)
+        r = self.rodar([PERGUNTAS[1]], detalhe=True, max_turns=5)
+        p = r["perguntas"][0]
+        self.assertEqual(p["ferramentas"], ["Read", "Grep"])
+        self.assertEqual(p["leituras"], ["/x/CLAUDE.md", "/x/B.md"])
+        self.assertEqual(len(p["passos"]), 3)
+        self.assertEqual(p["passos"][0]["usos"][1], {"ferramenta": "Grep", "alvo": "alfa"})
+        self.assertEqual(p["turnos"], 3)
+        self.assertEqual(p["custo"], 0.02)
+        self.assertTrue(r["detalhe"])
+
+    def test_stream_sem_result_vira_erro(self):
+        resultado, passos = wt.ler_stream('{"type": "assistant", "message": {"content": []}}\nlixo\n')
+        self.assertIsNone(resultado)
+        self.assertEqual(len(passos), 1)
 
 
 class Seco(Base):
