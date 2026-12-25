@@ -15,7 +15,8 @@ Pare e escreva a nota de passagem, curta:
 - o que falta;
 - arquivos e trechos que importam (`arquivo:linha`);
 - o que já se descartou e por quê;
-- evidência pendente (teste a rodar, foto a conferir).
+- evidência pendente (teste a rodar, foto a conferir);
+- se houve falha, a classe dela: de quem é, o que atinge e se dá para recuperar (a desconhecida conta como grave).
 
 Entregue a nota ao orquestrador e termine. Não peça terceiro turno para fechar o que já estava no teto.
 

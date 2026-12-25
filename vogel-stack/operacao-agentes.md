@@ -190,6 +190,12 @@ Regra que chega no meio da rodada soma prática e não troca o pedido. Na rodada
 
 Frentes em paralelo multiplicam o gasto, e frente longa multiplica mais ainda: a escolha de modelo e esforço e o revezamento estão na [[operacao-agentes#2.3 Modelo, esforço e revezamento de contexto|§2.3]]. O orçamento da [[operacao-agentes#2.1 Orçamento de tokens e alerta antecipado|§2.1]] é da orquestração inteira, não de cada frente: antes de disparar, dizer ao usuário quantas frentes e a ordem de grandeza do custo. O custo não barra a orquestração; o que não pode é o usuário ser surpreendido por ele.
 
+### Retrato das frentes e classe da falha
+
+O estado das frentes não pode morar só na conversa de quem orquestra, pois a compactação o resume e a queda o leva. Onde o motor de orquestração permite, ele vai para um arquivo de estado, o retrato. De cada frente ele traz ao menos o identificador, o andamento, o tipo e o modelo, a branch e o worktree, o contrato, o desfecho com os commits e a falha, quando houve; do conjunto, um número de revisão, a hora e o ocioso explícito, isto é, a afirmação de que não há nada a fazer ou de que o trabalho está bloqueado, e por quê. O retrato tem um escritor só, o motor, e é derivado dos registros dele: quem orquestra lê e não edita, e o motor não decide a partir dele, para não haver duas fontes.
+
+A falha, por sua vez, ganha nome antes de ganhar resposta. Cada classe diz o dono (motor, ambiente, conta, orquestrador, subagente ou o dono do projeto), o escopo (execução, frente, conversa ou sistema) e se dá para recuperar: sim, em parte (o trabalho segue degradado) ou não, que é a falha grave. A que não se reconhece conta como grave, pois na dúvida não se repete às cegas uma ação que pode ter efeito. A classe orienta a retomada e não cria, por si, barreira nova nem pergunta ao dono.
+
 ## 2. Política de custo e uso de recursos
 
 Regras:
