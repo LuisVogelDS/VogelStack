@@ -9,7 +9,7 @@ Cada imagem lida fica no contexto e é relida a cada chamada seguinte. Vinte fot
 
 ## Passos
 
-1. **Rodar a etapa que grava em Capturas/**, pela fila do Unity e em segundo plano, sem `timeout` em volta (veja o `CLAUDE.md` do jogo: costuma ser `python Ferramentas/testar.py <grupo ou roteiro>`, que chama `unity_batch.py`). Frente sem direito ao motor não roda: confere o que o orquestrador deixou em `Capturas/`. Anote o horário antes de rodar.
+1. **Rodar a etapa que grava em Capturas/**, pela fila do Unity e em segundo plano, sem `timeout` em volta (veja o `CLAUDE.md` do jogo: costuma ser `python Ferramentas/testar.py <grupo ou roteiro>`, que chama `unity_batch.py`). Frente sem direito ao motor não roda: confere o que a frente de integração deixou em `Capturas/`. Anote o horário antes de rodar.
 2. **Montar a grade** das capturas novas:
    `python -I "${CLAUDE_SKILL_DIR}/scripts/grade.py" [--desde 30m] [pasta-de-Capturas ...] [--por-pasta 4]`
    Sem argumentos, pega o que é novo desde a última grade (ou da última hora), imprime o resumo de cada `relatorio.txt` (linha `OK:`/`FALHOU:` e as linhas `FALHA`) e grava `Capturas/_grades/grade-<data>-<n>.png`, 12 fotos por página. `--dry-run` só lista; `--tudo` ignora o recorte de tempo; `--por-pasta N` guarda as N mais novas de cada pasta. Sem Pillow, grava HTML e avisa. Código 2 = algum relatório com falha (a grade sai mesmo assim); 3 = nada novo.

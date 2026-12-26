@@ -147,7 +147,7 @@ Frente que altera arquivos em território vizinho de outra trabalha isolada num 
 
 Frente cuja branch parte da branch de integração de outra pessoa, e não da principal, carrega os commits dela e fica presa à ordem em que ela for fundida. Essa dependência se declara no relato, e o conflito se vê cedo com um ensaio de fusão só com git (`git merge-tree --write-tree <alvo> <frente>`, que sai com 1 quando há conflito). Por não precisar de worktree nem de build, o ensaio não custa máquina e pode rodar a cada entrega.
 
-Já a sessão paralela com quem o dono conversa direto (colega do orquestrador, sessão irmã), adotada em 03/11/2026 a partir de um projeto de jogo, segue três regras: trabalha num worktree próprio desde o primeiro arquivo, entrega por commit avisando o orquestrador do hash, e deixa o recurso caro de máquina (motor de jogo, montagem, build) com o orquestrador, que junta as partes.
+Já a sessão paralela com quem o dono conversa direto (colega do orquestrador, sessão irmã), adotada em 03/11/2026 a partir de um projeto de jogo, segue três regras: trabalha num worktree próprio desde o primeiro arquivo, entrega por commit avisando o orquestrador do hash, e deixa o recurso caro de máquina (motor de jogo, montagem, build) para a frente de integração, do tipo executor, que junta as partes.
 
 Planejar em conjunto também serve para decidir, não só para executar. Numa pergunta de desenho, algumas frentes independentes, com ângulos diferentes (custo, risco, simplicidade, o que já existe no projeto) e sem ver umas às outras, seguidas de uma síntese do orquestrador, reduzem o viés de uma leitura única. Discordância entre elas é informação: vai para o usuário, não é apagada na síntese.
 
