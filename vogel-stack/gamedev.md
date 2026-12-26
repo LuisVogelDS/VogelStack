@@ -14,11 +14,11 @@ O mesmo vale para o que vem antes do teste. Gerar cena e prefab (o bootstrap) e 
 
 ## 2. Regressão seletiva durante a rodada, completa no fechamento
 
-Cada frente tem um **grupo de roteiros** que cobre o território dela, registrado num lugar só (o script da bateria). Durante a rodada, a frente roda só o próprio grupo e o roteiro novo que escreveu. A bateria inteira é do orquestrador e roda **uma vez, no fechamento**, depois da montagem de todas as frentes.
+Cada frente tem um **grupo de roteiros** que cobre o território dela, registrado num lugar só (o script da bateria). Durante a rodada, a frente roda só o próprio grupo e o roteiro novo que escreveu. A bateria inteira vai para uma frente de integração, com o tipo executor, e roda **uma vez, no fechamento**, depois da montagem de todas as frentes.
 
 Assim, cada frente deixa de pagar os testes das outras, e o fechamento ainda pega a interação entre elas. Roteiro novo entra no grupo da frente no mesmo commit em que nasce.
 
-Isso vale com poucas frentes. Já numa rodada com várias frentes e uma fila só (§3), as frentes não abrem o motor: fecham o código com a compilação fora do editor, deixam os roteiros no grupo delas e relatam o que esperam de cada um. O orquestrador monta e roda todos os grupos numa sessão só, no fim, e chama um corretor só para o que falhar ([[operacao-agentes#Recurso caro de máquina é do orquestrador|Operação de Agentes §2.3]]). Numa rodada de um jogo Unity com nove frentes (11/10/2026), as frentes na mesma fila esperavam de 15 a 20 minutos cada e quebravam a execução umas das outras.
+Isso vale com poucas frentes. Já numa rodada com várias frentes e uma fila só (§3), as frentes não abrem o motor: fecham o código com a compilação fora do editor, deixam os roteiros no grupo delas e relatam o que esperam de cada um. Uma frente de integração, com o tipo executor, monta e roda todos os grupos numa sessão só, no fim, e o orquestrador chama um corretor só para o que falhar ([[operacao-agentes#Recurso caro de máquina é do orquestrador|Operação de Agentes §2.3]]). Numa rodada de um jogo Unity com nove frentes (11/10/2026), as frentes na mesma fila esperavam de 15 a 20 minutos cada e quebravam a execução umas das outras.
 
 ## 3. A instância do motor é um recurso com fila
 

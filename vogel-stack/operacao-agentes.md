@@ -219,7 +219,7 @@ O custo de uma tarefa deve ser previsto, não descoberto no fim. Regras:
 
 ## 2.3 Modelo, esforço e revezamento de contexto
 
-*Adotada em 09/10/2026 como hipótese em medição; os números são revistos com o medidor antes de virar regra firme. Origem: a medição de 240 agentes de dois projetos de jogo ([[gamedev#6. O custo de tokens está no tamanho do agente|gamedev §6]]) e o guia de custo do fornecedor do modelo. De 19/10 a 02/11/2026, nenhuma regra nova entra nesta seção, para que a medição leia o efeito do que já entrou: sete mudanças numa semana deixaram de ser atribuíveis uma a uma.*
+*Adotada em 09/10/2026 como hipótese em medição; os números são revistos com o medidor antes de virar regra firme. Origem: a medição de 240 agentes de dois projetos de jogo ([[gamedev#6. O custo de tokens está no tamanho do agente|gamedev §6]]) e o guia de custo do fornecedor do modelo.*
 
 Num agente que trabalha por muitas chamadas, quase todo o gasto é o próprio contexto relido a cada chamada, e não o que ele escreve nem as ferramentas que roda. O contexto cresce com cada arquivo lido, cada busca e cada saída de comando, e o custo do agente cresce mais ou menos com o quadrado do número de chamadas. Na medição, os agentes acima de 100 chamadas respondiam por 62% do gasto, e 95% tinha ido para o modelo maior, quase sempre por herança de quem delegou, e não por escolha. As regras abaixo valem para **toda delegação**: do orquestrador às frentes, de uma frente a um subagente dela e de qualquer agente que dispare outro.
 
@@ -280,7 +280,7 @@ Duas práticas de leitura completam as regras:
 
 ### Recurso caro de máquina é do orquestrador
 
-Juntar trabalho para poupar recurso caro de máquina (uma sessão de motor, um build, uma bateria) é outra conta: junta-se a execução, numa sessão só, e não o contexto de quem escreve. Por isso, quando várias frentes dividem um recurso desses, elas não o usam. Cada uma escreve o código e os testes, confere com a checagem barata (compilar fora do editor, lint, teste de unidade), deixa os testes registrados e entrega dizendo o que espera de cada um. O orquestrador roda tudo numa sessão só, no fim, e chama um corretor só para o que falhar. Essa instrução vai no prompt de disparo de cada frente.
+Juntar trabalho para poupar recurso caro de máquina (uma sessão de motor, um build, uma bateria) é outra conta: junta-se a execução, numa sessão só, e não o contexto de quem escreve. Por isso, quando várias frentes dividem um recurso desses, elas não o usam. Cada uma escreve o código e os testes, confere com a checagem barata (compilar fora do editor, lint, teste de unidade), deixa os testes registrados e entrega dizendo o que espera de cada um. Uma frente de integração, com o tipo executor, roda tudo numa sessão só, no fim, e o orquestrador chama um corretor só para o que falhar. Essa instrução vai no prompt de disparo de cada frente.
 
 Na execução dessa mesma rodada (11/10/2026), nove frentes abriam o motor de jogo cada uma por si, numa fila única. Ficavam de 15 a 20 minutos esperando a vez, e as execuções esbarravam na compilação pela metade de outra frente: uma delas gastou a única execução que tinha num erro alheio. Em meia hora, os agentes somaram 10,2 milhões de tokens equivalentes, boa parte em espera e retrabalho.
 

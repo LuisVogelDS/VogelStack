@@ -12,11 +12,12 @@ Com o modo de orquestrar ligado, a conversa orquestra e não executa. Assim, o o
 
 - **Faz direto:** ler para planejar e conferir (Read, Grep, Glob, `git status`, `git log`, `git diff`, `git merge-tree`, a saída de uma frente); escrever o que é dele (registro de pedidos, plano, contrato de frente, relatório, quadro) e commitar esses documentos; abrir 2 ou 3 prints que a frente já tirou.
 - **Não faz direto:** editar código ou teste, rodar bateria, build ou teste de tela, nem fazer merge, commit ou push de código.
-- **Quem integra é o executor da própria frente.** Ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o worktree da frente sai pela varredura do mecânico, ao fim da leva: o agente isolado em worktree não roda git fora dele, e por isso a remoção do worktree e a atualização da branch local do checkout principal vão a um mecânico disparado sem isolamento. Quadro e changelog seguem com ele.
+- **Quem integra é o executor da própria frente.** Quando o `<contrato>` da frente traz `autoriza: push`, ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o worktree da frente sai pela varredura do mecânico, ao fim da leva: o agente isolado em worktree não roda git fora dele, e por isso a remoção do worktree e a atualização da branch local do checkout principal vão a um mecânico disparado sem isolamento. Quadro e changelog seguem com ele.
 - **Conferência:** o revisor entra em mudança não trivial, isto é, a que muda comportamento; texto, documento e renomeação local dispensam. O que não passou volta à frente, ou a um corretor, com o problema descrito.
 - **Exceção declarada:** se o orquestrador decidir agir direto, diz o motivo na mesma mensagem; sem motivo, é deslize.
-- **Perdeu o papel?** Depois de uma compactação ou de uma retomada, releia esta seção e as frentes em voo antes de agir.
 <!-- papel:fim -->
+
+- **Perdeu o papel?** Depois de uma compactação ou de uma retomada, releia esta seção e as frentes em voo antes de agir.
 
 ## 1. Dividir ou não
 
@@ -87,7 +88,7 @@ Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada 
 - Frente não espera recurso caro (Unity, build, bateria) em primeiro plano por mais de alguns minutos: a regra do §3 continua, e a sobra de cota não a suspende.
 - Antes de disparar, o orquestrador diz ao dono quantas frentes vão em Opus e por quê.
 
-Origem: numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas, até em leitores e mecânicos. A noite levou 34 pontos da cota semanal, e a medição estimou que a mesma entrega caberia em cerca de metade; as duas frentes em Sonnet não perderam qualidade.
+Origem: numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas, até em leitores e mecânicos. A noite consumiu cerca do dobro do necessário, pela estimativa da medição; as duas frentes em Sonnet não perderam qualidade.
 
 ## 5. Quem delega recolhe
 

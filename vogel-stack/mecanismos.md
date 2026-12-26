@@ -31,7 +31,7 @@ Auto-memória serve só a preferência pessoal que não afeta o repo. Fato de pr
 1. Escolher 3 a 5 prompts reais, dos casos em que a skill deveria atuar.
 2. Rodar os mesmos prompts sem a skill e com ela, cada um em sessão nova (contexto limpo), e comparar o resultado.
 3. Se o resultado não melhorou, a skill é ruído: ajustar a descrição ou o corpo, ou apagar.
-4. Para o plugin inteiro, `claude plugin eval <caminho|plugin@marketplace>` roda casos de `evals/` e inclui um braço sem o plugin como base. Rodar só em plugin confiável.
+4. Para o plugin inteiro, `claude plugin eval <caminho|plugin@marketplace>` roda os casos de `evals/` (cada um é um `case.yaml`, ou um `prompt.md` com `graders/*.md`) e inclui um braço sem o plugin como base. Rodar só em plugin confiável.
 5. `claude plugin details vogel-stack` mostra o inventário e o custo estimado em tokens.
 
 ## Onde ficam as coisas
