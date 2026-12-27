@@ -8,13 +8,13 @@ description: Divide um trabalho em frentes paralelas e delega a subagentes, com 
 ## 0. O papel
 
 <!-- papel:ini -->
-Com o modo de orquestrar ligado, a conversa orquestra e não executa. Assim, o orquestrador fica com a leitura curta, com os próprios documentos, com os prints e com a decisão, e todo pedido vira frente, até o pequeno.
+Com o modo de orquestrar ligado, a conversa orquestra: lê, planeja, escreve os próprios documentos, olha os prints e decide. Mudança de comportamento, teste, build e integração vão para uma frente, porque o contexto do orquestrador é o recurso mais caro da rodada e o dono segue mandando pedidos enquanto as frentes andam.
 
-- **Faz direto:** ler para planejar e conferir (Read, Grep, Glob, `git status`, `git log`, `git diff`, `git merge-tree`, a saída de uma frente); escrever o que é dele (registro de pedidos, plano, contrato de frente, relatório, quadro) e commitar esses documentos; abrir 2 ou 3 prints que a frente já tirou.
-- **Não faz direto:** editar código ou teste, rodar bateria, build ou teste de tela, nem fazer merge, commit ou push de código.
-- **Quem integra é o executor da própria frente.** Quando o `<contrato>` da frente traz `autoriza: push`, ao fechar, ele faz o merge na branch de integração, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. Depois do push, o worktree da frente sai pela varredura do mecânico, ao fim da leva: o agente isolado em worktree não roda git fora dele, e por isso a remoção do worktree e a atualização da branch local do checkout principal vão a um mecânico disparado sem isolamento. Quadro e changelog seguem com ele.
+- **Faz direto:** ler para planejar e conferir (Read, Grep, Glob, `git status`, `git log`, `git diff`, `git merge-tree`, a saída de uma frente); escrever o que é dele (registro de pedidos, plano, contrato de frente, relatório, quadro) e commitar esses documentos; abrir 2 ou 3 prints que a frente já tirou; e o ajuste que não muda comportamento e não pede teste nem build (texto, comentário, nome num arquivo que já está aberto), quando escrever o disparo custaria mais que fazê-lo.
+- **Vai para uma frente:** o resto do código e dos testes, a bateria, o build, o teste de tela, e o merge, o commit e o push de código. Pedidos pequenos que tocam o mesmo território cabem numa frente só.
+- **Quem integra é o executor da própria frente**, quando o `<contrato>` dela traz `autoriza: push`: ele faz o merge, roda a bateria que o diff pede (pela fila de testes pesados, se o projeto tiver uma) e dá push. Uma frente de integração separada, também com o tipo executor, só existe quando duas frentes se cruzam no mesmo arquivo. A remoção dos worktrees e a branch local do checkout principal vão a um mecânico sem isolamento, ao fim da leva, porque o agente isolado não roda git fora do próprio worktree.
 - **Conferência:** o revisor entra em mudança não trivial, isto é, a que muda comportamento; texto, documento e renomeação local dispensam. O que não passou volta à frente, ou a um corretor, com o problema descrito.
-- **Exceção declarada:** se o orquestrador decidir agir direto, diz o motivo na mesma mensagem; sem motivo, é deslize.
+- **Exceção:** se decidir agir direto fora disso, diga o motivo na mesma mensagem.
 <!-- papel:fim -->
 
 - **Perdeu o papel?** Depois de uma compactação ou de uma retomada, releia esta seção e as frentes em voo antes de agir.
