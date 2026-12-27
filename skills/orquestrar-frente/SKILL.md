@@ -23,7 +23,7 @@ Com o modo de orquestrar ligado, a conversa orquestra: lê, planeja, escreve os 
 
 Divida quando as frentes são independentes (ou só se encontram no fim), cada uma cabe num contexto e volta como conclusão curta, e a conclusão vale mais ao orquestrador que o material bruto.
 
-Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos arquivos, ou cada passo depende do anterior. Medida de "cabe", só quando ninguém declarou o papel da §0: o que fecha em umas 15 chamadas e sem recurso caro de máquina pode ficar numa sessão só; acima disso, vai para um tipo. Com o papel ligado, a medida não vale, e todo pedido vira frente.
+Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos arquivos, ou cada passo depende do anterior. Medida de "cabe", só quando ninguém declarou o papel da §0: o que fecha em umas 15 chamadas e sem recurso caro de máquina pode ficar numa sessão só; acima disso, vai para um tipo. Com o papel ligado, vale a §0 e não a medida: vai para uma frente o que muda comportamento, pede teste ou pede build, e o ajuste de texto num arquivo já aberto o orquestrador faz.
 
 ## 2. Coletar, diagnosticar, planejar
 
@@ -31,7 +31,7 @@ Não divida quando a tarefa cabe num contexto só, as frentes tocam os mesmos ar
 - Depois, diagnóstico numa leva só, um leitor por território de código (não por pedido). Pergunta nova sobre território já lido vai ao agente que o leu.
 - O custo de cada item sai do diagnóstico, nunca de palpite. Item de gosto vira pergunta de design ao dono.
 - O plano escreve objetivos e não objetivos: o que a leva entrega e o que fica de fora de propósito, para a frente não crescer por conta própria. O que o dono já descartou entra como não objetivo.
-- O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado. Em 09/11/2026, seis pedidos de um jogo voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
+- O plano nasce também do registro vivo de pendências do projeto (o quadro), não só da última fala. Antes de disparar, varra o que ficou estacionado sobre cada território. A frente que remonta algo do zero recebe essas pendências no contrato e confere se as correções feitas só na versão velha passaram para a nova. No fechamento, o quadro é atualizado, pois o que se refaz lendo só a fala do dia volta como pedido repetido.
 - Um plano por vez: as frentes em voo saem do mesmo plano, e o plano novo espera o atual fechar ou o substitui às claras. Sem frente em voo nem pedido aberto, diga que está ocioso (nada a fazer, ou bloqueado e por quê) em vez de inventar trabalho.
 - Antes de disparar, diga ao usuário quantas frentes e a ordem de grandeza do custo em tokens e cota (prazo em tempo humano não se estima, ver o princípio nº 25 em [[vogel-stack/principios|Princípios Gerais]]) (ou ao orquestrador acima, se o dono não está; ver §6).
 
@@ -80,15 +80,13 @@ Fluxo típico: plano, executor, revisor (mudança não trivial), validador (quan
 
 Esta subseção só vale quando o dono pede, com essas palavras ou parecidas, para gastar a sobra. Fora disso, vale o resto do §4 e ela pode ser ignorada.
 
-Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor, corretor e revisor em Sonnet; leitor, mecânico e validador em Haiku.
+Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro, pois o modelo maior em toda frente multiplica o consumo sem melhorar o que o menor já resolve. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor, corretor e revisor em Sonnet; leitor, mecânico e validador em Haiku.
 
 - Opus fica para o trabalho que de fato o pede: especialista (física, câmera, concorrência, depuração que já falhou), arquiteto, e frente visual cujo critério de pronto é julgamento de imagem. Cada frente em Opus leva o motivo na descrição, como em `[opus: câmera no ar]`.
 - Esforço alto pode subir junto com o escopo; modelo, não.
 - A frente reveza (skill `revezar-turno`) perto de 80 chamadas ou de 150 mil tokens de contexto, o que vier primeiro, porque cada chamada relê o contexto inteiro.
 - Frente não espera recurso caro (Unity, build, bateria) em primeiro plano por mais de alguns minutos: a regra do §3 continua, e a sobra de cota não a suspende.
 - Antes de disparar, o orquestrador diz ao dono quantas frentes vão em Opus e por quê.
-
-Origem: numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas, até em leitores e mecânicos. A noite consumiu cerca do dobro do necessário, pela estimativa da medição; as duas frentes em Sonnet não perderam qualidade.
 
 ## 5. Quem delega recolhe
 
@@ -104,7 +102,7 @@ Origem: numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" viro
 - O que saiu como pedido fecha sem voltar ao dono: a falta que não bloqueia vira item da lista, e não portão. Ao dono só chegam o desvio do pedido (critério que falhou, falta que bloqueia), a pergunta, a ação fora da máquina sem autorização e a decisão de negócio. A mudança visual volta com um print na síntese do orquestrador, para um ok rápido.
 - Entrega que sai da máquina (publicação, deploy, texto a cliente, área sensível): checagem determinística primeiro, depois revisão por frente de contexto limpo (o revisor), que recebe só o pedido e o resultado.
 - Decisão de desenho: algumas frentes com ângulos diferentes, sem ver umas às outras, e síntese. A discordância vai ao usuário.
-- Correção do dono que vale para todo trabalho do tipo vira regra por escrito no mesmo dia, com data, exemplo e porquê.
+- Correção do dono que vale para todo trabalho do tipo vira regra por escrito no mesmo dia, com o motivo em meia frase; a data, o exemplo e a história ficam no git ou num documento de registro.
 
 ## 6. Rodada sem o dono por perto
 
@@ -116,7 +114,7 @@ Vale quando o dono deixou o trabalho rodando (rodada noturna) ou quando há um o
 - **Prazo em horas:** a janela de relógio que o dono deu (não é estimativa de esforço): hora de corte para trabalho novo e hora de fechamento. Confira o relógio (`date`) entre as ondas.
 - **A máquina é de todos:** o teto de agentes simultâneos soma as frentes da máquina, e build ou bateria pesada roda um por vez (worktrees que dividem a pasta de saída do build ganham a fila da própria ferramenta, quando ela trava a pasta). Busca em repo com dependências instaladas vai por ferramenta que respeita o `.gitignore`, nunca `grep -r` dentro de `node_modules`.
 - **Vigia com saída própria:** no Windows, parar ou deixar expirar um monitor encerra o bash dele, mas o script do laço fica órfão e segue rodando. Todo laço de vigia sai sozinho antes do teto do monitor, grava o PID e encerra a cópia anterior ao começar, e consulta pouco (um `find -newer` a cada 15 s, a bateria a cada 5 min). Ao parar um monitor antes da hora, confira pelo nome do script se ele saiu. O monitor de `tail -F | grep` também fica órfão: dê prazo ao `tail` (`timeout 1750 tail -F ...`; a regra de não pôr `timeout` vale para a fila do Unity, e não para ele).
-- **O servidor dos agentes não se cutuca:** estado de outro processo se lê pela rota leve ou pela notificação, e a rota pesada de estado nunca entra em laço, pois foi o que o travou duas vezes numa noite. Reiniciá-lo mata o turno e os subagentes de fundo sem retorno, por isso reinicie uma vez só, no fim da rodada.
+- **O servidor dos agentes não se cutuca:** estado de outro processo se lê pela rota leve ou pela notificação, e a rota pesada de estado nunca entra em laço, pois o laço é capaz de travá-lo. Reiniciá-lo mata o turno e os subagentes de fundo sem retorno, por isso reinicie uma vez só, no fim da rodada.
 - **Commit a cada entrega:** é o que faz uma queda custar só o que estava em voo.
 - **Retomada depois de queda** (processo reiniciado, subagentes mortos sem retorno): comece pelo disco, não pela memória. `git status`, `git log`, `git worktree list` e os arquivos que as frentes deixaram. Depois do git, parta do retrato das frentes, se o projeto tiver um. Antes de redisparar, classifique cada frente: concluída sem relato (os commits estão na base; confira se não faltou passo), parcial (commit fora da base ou trabalho sem commit; continue de onde está) ou morta (nada em disco). A que ainda está rodando fica fora da conta. Redispare só o que morreu sem resultado e a parcial, com o que já está em disco dito no prompt.
 

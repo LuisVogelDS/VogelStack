@@ -19,6 +19,7 @@ Auto-memória serve só a preferência pessoal que não afeta o repo. Fato de pr
 
 ## Escolhas que se repetem
 
+- A regra mecânica que mora num repo só não alcança os outros. "Nunca envolver a fila Unity em timeout" existia só no `CLAUDE.md` de um jogo e foi violada 130 vezes em outros, que não carregam aquele arquivo, até virar hook de plugin.
 - Hook só quando a regra é mecânica e verificável por script. Se exige julgamento, é skill.
 - Regra que vale só para parte do código: `.claude/rules/` com `paths:`, e não o `CLAUDE.md` global.
 - Skill com efeito colateral (commit, deploy, apagar, publicar) leva `disable-model-invocation: true`: só roda quando o usuário a chama, e a descrição nem entra no contexto.

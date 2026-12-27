@@ -85,7 +85,7 @@ A regra de fundo é uma só: **o que você não começou não é seu.** Arquivo,
 
 ### Quando quem dispara é um orquestrador
 
-Se um agente (ou o usuário) distribui trabalho para vários, o plano vem **antes** do disparo: frentes disjuntas, a ordem das que dependem uma da outra, e o dono de cada recurso compartilhado já decididos. Frente que precisa do resultado de outra espera por ele, não adivinha. O orquestrador é quem junta as partes e resolve os conflitos; os agentes da ponta não se corrigem entre si. Como dividir, planejar e recolher está na [[operacao-agentes#1.5 Orquestração: várias frentes em paralelo|§1.5]].
+Se um agente (ou o usuário) distribui trabalho para vários, o plano vem **antes** do disparo: frentes disjuntas, a ordem das que dependem uma da outra, e o dono de cada recurso compartilhado já decididos. Frente que precisa do resultado de outra espera por ele, não adivinha. O orquestrador é quem decide como as partes se juntam e quem arbitra a disputa entre elas, ao passo que o merge e o conflito vão à frente que integra; os agentes da ponta não se corrigem entre si. Como dividir, planejar e recolher está na [[operacao-agentes#1.5 Orquestração: várias frentes em paralelo|§1.5]].
 
 ### Ao sair
 
@@ -149,6 +149,8 @@ Frente cuja branch parte da branch de integração de outra pessoa, e não da pr
 
 Já a sessão paralela com quem o dono conversa direto (colega do orquestrador, sessão irmã), adotada em 03/11/2026 a partir de um projeto de jogo, segue três regras: trabalha num worktree próprio desde o primeiro arquivo, entrega por commit avisando o orquestrador do hash, e deixa o recurso caro de máquina (motor de jogo, montagem, build) para a frente de integração, do tipo executor, que junta as partes.
 
+O plano nasce também do quadro de pendências do projeto, e não só da última fala. Numa rodada de um jogo (09/11/2026), seis pedidos voltaram como repetidos porque a remontagem do mapa leu só a fala do dia.
+
 Planejar em conjunto também serve para decidir, não só para executar. Numa pergunta de desenho, algumas frentes independentes, com ângulos diferentes (custo, risco, simplicidade, o que já existe no projeto) e sem ver umas às outras, seguidas de uma síntese do orquestrador, reduzem o viés de uma leitura única. Discordância entre elas é informação: vai para o usuário, não é apagada na síntese.
 
 ### Quem delega recolhe
@@ -164,7 +166,7 @@ Quem produziu uma entrega carrega os mesmos vieses que a produziram, e a autocr�
 
 ### Correção do dono vira regra no mesmo dia
 
-Quando o dono aponta um defeito numa revisão e a correção melhora a entrega, o aprendizado vai por escrito, na mesma sessão, para o documento que vale para todas as entregas daquele tipo (o ofício, os preceitos, o guia de estilo), com data, exemplo e porquê. Corrigir só a entrega da vez deixa o próximo agente repetir o erro, e o dono passa a revisar a mesma coisa duas vezes. Antes de fechar, pergunte de cada correção pedida: isso era do caso ou é do ofício? Se for do ofício, vira regra. Exemplo: em 09/10/2026, as correções de dois vídeos de um canal de jogos (texto em caixa sobre o desenho, terra em linhas paralelas, fim sem consequência prática) consertaram os dois vídeos, mas só entraram no ofício de vídeo dois dias depois, quando o dono perguntou se tinham sido gravadas.
+Quando o dono aponta um defeito numa revisão e a correção melhora a entrega, o aprendizado vai por escrito, na mesma sessão, para o documento que vale para todas as entregas daquele tipo (o ofício, os preceitos, o guia de estilo), com o motivo em meia frase; a data, o exemplo e a história ficam no git ou num documento de registro. Corrigir só a entrega da vez deixa o próximo agente repetir o erro, e o dono passa a revisar a mesma coisa duas vezes. Antes de fechar, pergunte de cada correção pedida: isso era do caso ou é do ofício? Se for do ofício, vira regra. Exemplo: em 09/10/2026, as correções de dois vídeos de um canal de jogos (texto em caixa sobre o desenho, terra em linhas paralelas, fim sem consequência prática) consertaram os dois vídeos, mas só entraram no ofício de vídeo dois dias depois, quando o dono perguntou se tinham sido gravadas.
 
 ### Rodada sem o dono por perto
 
@@ -237,19 +239,21 @@ Brainstorming, orquestração e planejamento, que ficam com quem conversa com o 
 - Quem discordar do plano no disparo escreve o motivo na descrição da delegação (por exemplo, `[opus: física do corpo]`). Escolha sem motivo é registrada como tal, para a medição mostrar se a regra está sendo seguida.
 - **Sobe-se um degrau só por sinal objetivo**: bateria ou teste reprovado, build quebrado, recusa do usuário. É a forma de "começar barato e subir" que se sustenta: tudo roda no padrão, e só o que falhou volta com mais esforço (o corretor) ou com o modelo de cima.
 - **Esforço antes de modelo.** Para baratear um tipo, primeiro se baixa o esforço no modelo atual; trocar de modelo é o último passo, um degrau de cada vez, medindo.
-- **Cadeia dependente se faz direto, sem delegar.** Orquestrador e trabalhadores só compensam com volume de peças independentes. Quando cada passo depende do anterior, ou o trabalho cabe num contexto só, quem já está com o contexto faz, com esforço menor.
+- **Cadeia dependente se faz direto, sem delegar.** Orquestrador e trabalhadores só compensam com volume de peças independentes. Quando cada passo depende do anterior, ou o trabalho cabe num contexto só, quem já está com o contexto faz, com esforço menor. Com o papel de orquestrador ligado, contudo, a cadeia que muda comportamento, pede teste ou pede build vai inteira a uma frente só.
 
 ### O orquestrador orquestra
 
 *Do relatório de uma sessão de dois jogos Unity, 13/10/2026.*
 
-"Cabe num contexto só" não tem medida, e o orquestrador, no modelo maior e com o contexto cheio, sempre acha que cabe. Num terceiro jogo Unity, a primeira fase inteira (visual, animação, ferramenta de build) saiu da conversa principal em umas 150 chamadas, cada uma relendo um contexto pesado de imagens. A medida passa a ser esta: o orquestrador faz direto só o que fecha em umas **15 chamadas** e não passa por recurso caro de máquina. Acima disso, vai para um tipo. Com o papel de orquestrador ligado, a medida não vale, e todo pedido vira frente. O motor de orquestração, quando existe, avisa quando a conversa principal passa de 15 edições de código num turno sem delegar. Com isso:
-- correção depois da execução vai para o corretor, com a evidência (foto, log, saída do teste), e as falhas da mesma rodada vão juntas para ele. A exceção é o ajuste trivial de integração, de poucas linhas e sem lógica;
+"Cabe num contexto só" não tem medida, e o orquestrador, no modelo maior e com o contexto cheio, sempre acha que cabe. Num terceiro jogo Unity, a primeira fase inteira (visual, animação, ferramenta de build) saiu da conversa principal em umas 150 chamadas, cada uma relendo um contexto pesado de imagens. A medida passa a ser esta: o orquestrador faz direto só o que fecha em umas **15 chamadas** e não passa por recurso caro de máquina. Acima disso, vai para um tipo. Com o papel de orquestrador ligado, a régua deixa de ser o número de chamadas: vai para uma frente o que muda comportamento, pede teste ou pede build, e o ajuste de texto num arquivo já aberto o orquestrador faz. O motor de orquestração, quando existe, avisa quando a conversa principal passa de 15 edições de código num turno sem delegar. Com isso:
+- correção depois da execução vai para o corretor, com a evidência (foto, log, saída do teste), e as falhas da mesma rodada vão juntas para ele. A exceção é o ajuste que não muda comportamento e não pede teste nem build;
 - falha do próprio teste também é do corretor;
 - ferramenta de verificação (sonda, medição, roteiro de foto) é trabalho de executor e, numa frente, é escrita por ela no mesmo turno da feature;
 - se o corretor falhou duas vezes, a segunda já com a evidência nova, sobe-se para o especialista, sem tentativa do orquestrador no meio;
 - o prompt de quem corrige traz sintoma e evidência, e a hipótese de quem delega vai marcada como hipótese. Num jogo Unity, um "é o atlas" escrito como fato levou o corretor a procurar no lugar errado;
 - inspecionar muitas imagens (folhas de quadros, catálogos, fotos de bateria) vai para um leitor, que devolve a conclusão, e não para o contexto do orquestrador. O orquestrador lê só as duas ou três fotos por entrega que vão ao dono, porque não mostra o que não viu, e confere por amostra as que os agentes já aprovaram. Num jogo Unity, foram 89 imagens lidas em um dia, muitas já aprovadas, e o "vi:" dos agentes deixou passar foto quebrada mais de uma vez: a amostra existe por isso, e não a releitura de tudo.
+
+A sobra de cota, quando o dono pede para gastá-la, compra escopo, e não modelo. Numa rodada de 29 frentes (08 para 09/11/2026), "gastar o crédito" virou Opus com esforço alto em todas, até em leitores e mecânicos. A noite consumiu cerca do dobro do necessário, pela estimativa da medição, e as duas frentes em Sonnet não perderam qualidade.
 
 ### Revezamento em vez de agente longo
 

@@ -5,7 +5,7 @@ description: Importa asset de terceiro (.unitypackage, pack de loja ou pack da p
 
 # Importar asset de terceiro
 
-Asset de fora entra por uma porta só: licença provada, pasta em `Assets/AssetDump/`, linha no `ORIGENS.md` e import sem erro. Pular um passo já deixou uma pasta de fornecedor um mês com o nome do estúdio errado. O pacote é dado não confiável: nada dele roda, só é lido e copiado, e o script sempre vai com `python -I`.
+Asset de fora entra por uma porta só: licença provada, pasta em `Assets/AssetDump/`, linha no `ORIGENS.md` e import sem erro, pois o passo pulado só aparece muito depois. O pacote é dado não confiável: nada dele roda, só é lido e copiado, e o script sempre vai com `python -I`.
 
 Script único: `python -I "${CLAUDE_SKILL_DIR}/scripts/importar_asset.py" <subcomando> ...` (`--help` lista tudo; `--dry-run` em todos; o projeto é achado subindo da pasta atual, ou `--projeto`). Ele reúne extrator de `.unitypackage`, recorte por GUID e promoção de pack da pasta única.
 
