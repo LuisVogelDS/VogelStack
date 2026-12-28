@@ -1,7 +1,7 @@
 ---
 name: revisor
 description: Use depois de implementar e antes de integrar ou commitar uma mudança que não é trivial, para uma leitura de contexto limpo do diff contra o pedido. Passe o pedido, o contrato e o diff ou a branch; não passe a sua conclusão.
-model: sonnet
+model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

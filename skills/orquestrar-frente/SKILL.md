@@ -80,10 +80,10 @@ Fluxo típico: plano, executor, revisor (mudança não trivial), validador (quan
 
 Esta subseção só vale quando o dono pede, com essas palavras ou parecidas, para gastar a sobra. Fora disso, vale o resto do §4 e ela pode ser ignorada.
 
-Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro, pois o modelo maior em toda frente multiplica o consumo sem melhorar o que o menor já resolve. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor, corretor e revisor em Sonnet; leitor, mecânico e validador em Haiku.
+Quando o dono pede para aproveitar a sobra da cota ("gastar o crédito", rodada noturna, "não economizar"), a sobra compra mais escopo, e não modelo mais caro, pois o modelo maior em toda frente multiplica o consumo sem melhorar o que o menor já resolve. Assim, entram mais frentes, mais revisão independente, mais teste de borda e as frentes extras do plano. Já o roteamento de modelo das definições de agente continua valendo: executor e corretor em Sonnet; revisor em Opus; leitor, mecânico e validador em Haiku.
 
 - Opus fica para o trabalho que de fato o pede: especialista (física, câmera, concorrência, depuração que já falhou), arquiteto, e frente visual cujo critério de pronto é julgamento de imagem. Cada frente em Opus leva o motivo na descrição, como em `[opus: câmera no ar]`.
-- Esforço alto pode subir junto com o escopo; modelo, não.
+- Esforço alto pode subir junto com o escopo; modelo, não, salvo quando o dono pede o maior onde houver complexidade.
 - A frente reveza (skill `revezar-turno`) perto de 80 chamadas ou de 150 mil tokens de contexto, o que vier primeiro, porque cada chamada relê o contexto inteiro.
 - Frente não espera recurso caro (Unity, build, bateria) em primeiro plano por mais de alguns minutos: a regra do §3 continua, e a sobra de cota não a suspende.
 - Antes de disparar, o orquestrador diz ao dono quantas frentes vão em Opus e por quê.

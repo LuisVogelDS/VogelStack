@@ -11,7 +11,7 @@ Oito definições de subagente do Claude Code, prontas para copiar. Cada arquivo
 | `especialista` | domínio difícil ou depuração que já falhou (física, câmera, concorrência) | opus, médio |
 | `arquiteto` | planejar antes de mudança que atravessa camadas, devolvendo o plano e não o código | opus, alto, sem edição |
 | `validador` | conferir uma lista de validações pronta e devolver um laudo curto | haiku, médio, sem edição |
-| `revisor` | ler o diff contra o pedido, com contexto limpo, e procurar defeito de correção antes de integrar | sonnet, alto, sem edição |
+| `revisor` | ler o diff contra o pedido, com contexto limpo, e procurar defeito de correção antes de integrar | opus, alto, sem edição, porque nenhum teste prova o julgamento dele |
 
 O roteamento de modelo mora na definição do agente (campos `model` e `effort` do cabeçalho), e não num hook nem no prompt de quem delega. Trocar o modelo de um tipo é editar o arquivo dele, e o plano ainda pode discordar do padrão de um item, com o motivo na descrição. Os campos `tools` e `disallowedTools` fecham o que cada tipo pode fazer: leitor, arquiteto, validador e revisor não editam, o validador não passa de 30 turnos e o revisor, de 40.
 
